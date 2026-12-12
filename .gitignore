@@ -1,0 +1,17 @@
+# Entorno / artefactos
+.sysinfo/
+downloads/
+build/
+docs/entorno/
+
+# Imágenes y artefactos
+*.img
+*.qcow2
+*.iso
+*.vhd
+*.vhdx
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
