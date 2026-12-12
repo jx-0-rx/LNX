@@ -16,7 +16,7 @@ color-shading-type='solid'
 
 [org/gnome/shell]
 favorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop', 'steam.desktop', 'net.lutris.Lutris.desktop']
-enabled-extensions=['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', 'appindicatorsupport@rgcjonas.gmail.com', 'ding@rastersoft.com', 'gsconnect@andyholmes.github.io']
+enabled-extensions=['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com']
 
 [org/gnome/shell/extensions/dash-to-panel]
 panel-position='BOTTOM'

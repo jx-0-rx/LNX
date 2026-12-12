@@ -18,9 +18,8 @@ cp -a "$RELENG" "$PROFILE"
 echo "==> Aplicando overlay de LNX OS"
 cp -a "$REPO/iso/lnx-os/airootfs/." "$PROFILE/airootfs/"
 
-echo "==> GDM: liberar tty1 (quitar autologin de releng)"
+echo "==> GDM: quitar autologin de releng en tty1"
 rm -f "$PROFILE/airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf"
-ln -sf /dev/null "$PROFILE/airootfs/etc/systemd/system/getty@tty1.service"
 
 echo "==> Habilitando multilib en el perfil"
 if ! grep -q '^\[multilib\]' "$PROFILE/pacman.conf"; then
