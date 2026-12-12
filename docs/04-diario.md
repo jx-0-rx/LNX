@@ -19,8 +19,12 @@
 - `md5sums` verificado: **94/94 OK**.
 - Lanzado el capítulo 5 (toolchain cruzada) en segundo plano.
 - Escritos los scripts de los capítulos 6 y 7 (herramientas temporales y chroot).
+- **Capítulo 5 completado en 23 minutos** (10:46–11:09): Binutils 1m48s, GCC pass 1 14m, glibc y libstdc++.
+- Verificación final: `x86_64-lfs-linux-gnu-gcc (GCC) 16.2.0` → **TOOLCHAIN OK**.
+- Capítulo 6 lanzado; limpia los árboles del capítulo 5 al arrancar para recuperar espacio.
+- Añadido al plan **LNX Forge** (ADR-018): motor de builds con recetas, DAG, caché y `.lnx`.
 
-**Siguiente:** completar capítulo 5 y encadenar 6 y 7.
+**Siguiente:** completar capítulo 6, compactar el vhdx y encadenar capítulo 7.
 
 ### Añadido al plan (mismo día)
 
