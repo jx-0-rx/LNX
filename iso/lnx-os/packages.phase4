@@ -1,0 +1,8 @@
+# Fase 4 — Windows / Wine / MS Store experimental
+wine
+wine-mono
+wine-gecko
+winetricks
+msitools
+cabextract
+unzip

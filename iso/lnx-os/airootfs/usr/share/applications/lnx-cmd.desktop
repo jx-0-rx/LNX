@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LNX CMD
+Comment=Intérprete compatible con cmd.exe
+Exec=lnx-cmd
+Icon=utilities-terminal
+Terminal=true
+Categories=System;TerminalEmulator;

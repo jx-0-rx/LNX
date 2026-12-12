@@ -30,6 +30,7 @@ echo "==> Añadiendo paquetes"
 cat "$REPO/iso/lnx-os/packages.extra" >> "$PROFILE/packages.x86_64"
 cat "$REPO/iso/lnx-os/packages.phase3" >> "$PROFILE/packages.x86_64"
 cat "$REPO/iso/lnx-os/packages.ui" >> "$PROFILE/packages.x86_64"
+cat "$REPO/iso/lnx-os/packages.phase4" >> "$PROFILE/packages.x86_64"
 
 echo "==> Repo local AUR"
 LOCALREPO=/home/lnx/repo
@@ -78,8 +79,13 @@ chmod 644 "$PROFILE/airootfs/usr/share/backgrounds/lnx/lnx-wallpaper.svg"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-android-setup"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-look"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-look-gui"
+chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-cmd"
+chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-msstore"
+chmod 755 "$PROFILE/airootfs/usr/local/bin/gnome-tour"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-android-setup.desktop"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-look.desktop"
+chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-cmd.desktop"
+chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-msstore.desktop"
 
 echo "==> Compilando base dconf del sistema"
 pacman -S --needed --noconfirm dconf >/dev/null

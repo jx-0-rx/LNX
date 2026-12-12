@@ -1,0 +1,752 @@
+#!/usr/bin/env python3
+# LNX CMD — intérprete compatible con cmd.exe para LNX OS
+# Uso: lnx-cmd [ /c comando | /k comando | archivo.bat ]
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+import datetime
+import platform
+import glob
+
+HOME = os.path.expanduser("~")
+USER = os.environ.get("USER") or os.path.basename(HOME) or "lnx"
+HOST = platform.node() or "lnx-os"
+
+os.environ.setdefault("USERPROFILE", r"C:\Users\%s" % USER)
+os.environ.setdefault("USERNAME", USER)
+os.environ.setdefault("COMPUTERNAME", HOST)
+os.environ.setdefault("OS", "Windows_NT")
+os.environ.setdefault("TEMP", "/tmp")
+os.environ.setdefault("TMP", "/tmp")
+os.environ.setdefault("HOMEDRIVE", "C:")
+os.environ.setdefault("HOMEPATH", r"\Users\%s" % USER)
+os.environ.setdefault("PROCESSOR_ARCHITECTURE", "AMD64")
+os.environ.setdefault("PROMPT", "$P$G")
+
+ECHO_ON = True
+KNOWN_FLAGS = {"/b", "/w", "/s", "/q", "/f", "/a", "/p", "/t", "/e", "/i", "/c", "/k", "/d", "/y"}
+
+
+def is_flag(arg):
+    return arg.lower() in KNOWN_FLAGS
+
+
+def winpath(path):
+    path = os.path.abspath(os.path.expanduser(path))
+    if path == HOME:
+        return r"C:\Users\%s" % USER
+    if path.startswith(HOME + os.sep):
+        return r"C:\Users\%s\%s" % (USER, path[len(HOME) + 1:].replace(os.sep, "\\"))
+    if path == "/":
+        return "C:\\"
+    if path.startswith("/"):
+        return "C:" + path.replace("/", "\\")
+    return path
+
+
+def posixpath(path):
+    path = os.path.expandvars(path).strip().strip('"')
+    path = path.replace("\\", "/")
+    m = re.match(r"^[Cc]:/Users/[^/]+(.*)$", path)
+    if m:
+        return HOME + m.group(1)
+    if re.match(r"^[Cc]:/?$", path):
+        return "/"
+    if re.match(r"^[Cc]:/", path):
+        return path[2:]
+    return os.path.expanduser(path)
+
+
+def expand_vars(text):
+    def repl(m):
+        return os.environ.get(m.group(1), "")
+    return re.sub(r"%([^%]+)%", repl, text)
+
+
+def split_args(line):
+    try:
+        return [a.strip('"') for a in shlex.split(line, posix=False)]
+    except ValueError:
+        return line.split()
+
+
+def split_commands(line):
+    parts, buf, quote = [], [], None
+    for ch in line:
+        if ch in ('"', "'"):
+            if quote == ch:
+                quote = None
+            elif quote is None:
+                quote = ch
+            buf.append(ch)
+        elif ch == "&" and quote is None:
+            parts.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    parts.append("".join(buf))
+    return [p.strip() for p in parts if p.strip()]
+
+
+def print_error(msg):
+    print(msg, file=sys.stderr)
+
+
+def cmd_dir(args):
+    nonflags = [a for a in args if not is_flag(a)]
+    target = nonflags[0] if nonflags else "."
+    brief = any(a.lower() == "/b" for a in args)
+    path = posixpath(target)
+    if not os.path.exists(path):
+        print_error("El sistema no puede encontrar la ruta especificada.")
+        return 1
+    if os.path.isfile(path):
+        print(f"{datetime.datetime.fromtimestamp(os.path.getmtime(path)):%d/%m/%Y  %I:%M %p}  {os.path.getsize(path):>14,}  {os.path.basename(path)}")
+        return 0
+    entries = sorted(os.scandir(path), key=lambda e: e.name.lower())
+    if brief:
+        for e in entries:
+            print(e.name)
+        return 0
+    print(f" El volumen de la unidad C no tiene etiqueta.\n")
+    print(f" El número de serie del volumen es 4C4E-584F\n")
+    print(f" Directorio de {winpath(path)}\n")
+    dirs = files = size = 0
+    for e in entries:
+        try:
+            st = e.stat()
+            dt = datetime.datetime.fromtimestamp(st.st_mtime)
+            if e.is_dir(follow_symlinks=False):
+                dirs += 1
+                print(f"{dt:%d/%m/%Y  %I:%M %p}    <DIR>          {e.name}")
+            else:
+                files += 1
+                size += st.st_size
+                print(f"{dt:%d/%m/%Y  %I:%M %p}    {st.st_size:>14,}  {e.name}")
+        except OSError:
+            continue
+    print(f"               {files} archivo(s)   {size:,} bytes")
+    print(f"               {dirs} dir(s)        {size:,} bytes")
+    return 0
+
+
+def cmd_cd(args):
+    if not args:
+        print(winpath(os.getcwd()))
+        return 0
+    path = posixpath(args[0])
+    try:
+        os.chdir(path)
+        return 0
+    except OSError:
+        print_error("El sistema no puede encontrar la ruta especificada.")
+        return 1
+
+
+def cmd_md(args):
+    if not args:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    for a in args:
+        try:
+            os.makedirs(posixpath(a), exist_ok=False)
+        except FileExistsError:
+            print_error("Ya existe el subdirectorio o el archivo.")
+            return 1
+        except OSError as ex:
+            print_error(str(ex))
+            return 1
+    return 0
+
+
+def cmd_rd(args):
+    if not args:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    recurse = any(a.lower() == "/s" for a in args)
+    targets = [a for a in args if not is_flag(a)]
+    for a in targets:
+        p = posixpath(a)
+        try:
+            if recurse:
+                shutil.rmtree(p)
+            else:
+                os.rmdir(p)
+        except OSError:
+            print_error("El directorio no está vacío.")
+            return 1
+    return 0
+
+
+def cmd_del(args):
+    quiet = any(a.lower() == "/q" for a in args)
+    targets = [a for a in args if not is_flag(a)]
+    if not targets:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    for a in targets:
+        for p in glob.glob(posixpath(a)):
+            try:
+                if os.path.isdir(p) and not os.path.islink(p):
+                    if not quiet:
+                        print_error("No se puede eliminar: es un directorio.")
+                    return 1
+                os.remove(p)
+            except OSError:
+                print_error("No se puede encontrar el archivo especificado.")
+                return 1
+    return 0
+
+
+def cmd_copy(args):
+    if len(args) < 2:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    src, dst = posixpath(args[0]), posixpath(args[-1])
+    try:
+        if os.path.isdir(dst):
+            dst = os.path.join(dst, os.path.basename(src))
+        shutil.copy2(src, dst)
+        print("        1 archivo(s) copiado(s).")
+        return 0
+    except OSError:
+        print_error("El sistema no puede encontrar el archivo especificado.")
+        return 1
+
+
+def cmd_move(args):
+    if len(args) < 2:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    src, dst = posixpath(args[0]), posixpath(args[-1])
+    try:
+        shutil.move(src, dst)
+        print("        1 archivo(s) movido(s).")
+        return 0
+    except OSError:
+        print_error("El sistema no puede encontrar el archivo especificado.")
+        return 1
+
+
+def cmd_ren(args):
+    if len(args) < 2:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    src, dst = posixpath(args[0]), posixpath(args[1])
+    try:
+        os.rename(src, dst)
+        return 0
+    except OSError:
+        print_error("No se puede encontrar el archivo especificado.")
+        return 1
+
+
+def cmd_type(args):
+    if not args:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    try:
+        with open(posixpath(args[0]), "r", errors="replace") as f:
+            for line in f:
+                print(line, end="")
+        return 0
+    except OSError:
+        print_error("El sistema no puede encontrar el archivo especificado.")
+        return 1
+
+
+def cmd_cls(args):
+    print("\033[2J\033[H", end="")
+    return 0
+
+
+def cmd_echo(args):
+    text = " ".join(args)
+    if text.lower() in ("off", "on"):
+        global ECHO_ON
+        ECHO_ON = text.lower() == "on"
+        return 0
+    if text == ".":
+        print()
+    else:
+        print(expand_vars(text))
+    return 0
+
+
+def cmd_set(args):
+    if not args:
+        for k in sorted(os.environ):
+            print(f"{k}={os.environ[k]}")
+        return 0
+    joined = " ".join(args)
+    if joined.startswith("/a "):
+        try:
+            expr = re.sub(r"[^0-9+\-*/%() ]", "", joined[3:])
+            print(int(eval(expr, {"__builtins__": {}}, {})))
+            return 0
+        except Exception:
+            print_error("Operación no válida.")
+            return 1
+    if "=" in joined:
+        k, v = joined.split("=", 1)
+        os.environ[k.strip().lstrip("%").rstrip("%")] = expand_vars(v)
+    else:
+        k = joined.strip().lstrip("%").rstrip("%")
+        print(f"{k}={os.environ.get(k, '')}")
+    return 0
+
+
+def cmd_path(args):
+    if not args:
+        print(os.environ.get("PATH", ""))
+    else:
+        os.environ["PATH"] = " ".join(args).replace(";", ":")
+    return 0
+
+
+def cmd_where(args):
+    if not args:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    found = False
+    for a in args:
+        p = shutil.which(a)
+        if p:
+            print(p)
+            found = True
+    return 0 if found else 1
+
+
+def cmd_ver(args):
+    print("\nLNX OS [Versión 0.1]")
+    print("LNX CMD 1.0 (compatible con cmd.exe)\n")
+    return 0
+
+
+def cmd_whoami(args):
+    print(f"{HOST}\\{USER}")
+    return 0
+
+
+def cmd_hostname(args):
+    print(HOST)
+    return 0
+
+
+def cmd_date(args):
+    print(f"La fecha actual es: {datetime.datetime.now():%d/%m/%Y}")
+    return 0
+
+
+def cmd_time(args):
+    print(f"La hora actual es: {datetime.datetime.now():%H:%M:%S,%f}"[:40])
+    return 0
+
+
+def cmd_vol(args):
+    print(" El volumen de la unidad C es LNX OS")
+    print(" El número de serie del volumen es 4C4E-584F")
+    return 0
+
+
+def cmd_tree(args):
+    root = posixpath(args[0]) if args else "."
+    if not os.path.isdir(root):
+        print_error("Ruta no válida.")
+        return 1
+    print("Listado de rutas de carpetas")
+    print(f"C:.{winpath(root)[2:]}")
+    def walk(path, prefix):
+        try:
+            entries = sorted(os.scandir(path), key=lambda e: e.name.lower())
+        except OSError:
+            return
+        for i, e in enumerate(entries):
+            last = i == len(entries) - 1
+            print(prefix + ("└───" if last else "├───") + e.name)
+            if e.is_dir(follow_symlinks=False):
+                walk(e.path, prefix + ("    " if last else "│   "))
+    walk(root, "")
+    return 0
+
+
+def cmd_attrib(args):
+    targets = [a for a in args if not a.startswith(("+", "-"))] or ["*"]
+    for a in targets:
+        for p in glob.glob(posixpath(a)) or [posixpath(a)]:
+            if os.path.exists(p):
+                print(f"A    R     {winpath(p)}")
+    return 0
+
+
+def cmd_find(args):
+    if len(args) < 2:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    needle, path = expand_vars(args[0]), posixpath(args[1])
+    rc = 1
+    try:
+        with open(path, "r", errors="replace") as f:
+            for line in f:
+                if needle in line:
+                    print(line.rstrip("\n"))
+                    rc = 0
+    except OSError:
+        print_error("No se puede abrir el archivo.")
+        return 1
+    return rc
+
+
+def cmd_findstr(args):
+    if len(args) < 2:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    needle, path = expand_vars(args[0]), posixpath(args[1])
+    rc = 1
+    try:
+        with open(path, "r", errors="replace") as f:
+            for line in f:
+                if needle in line:
+                    print(line.rstrip("\n"))
+                    rc = 0
+    except OSError:
+        print_error("No se puede abrir el archivo.")
+        return 1
+    return rc
+
+
+def cmd_more(args):
+    if not args:
+        return 0
+    try:
+        with open(posixpath(args[0]), "r", errors="replace") as f:
+            for line in f:
+                print(line, end="")
+        return 0
+    except OSError:
+        return 1
+
+
+def cmd_tasklist(args):
+    print("Nombre de imagen               PID Nombre de sesión       Uso de memoria")
+    print("========================= ======== ================ ===============")
+    try:
+        out = subprocess.run(["ps", "-eo", "pid,comm"], capture_output=True, text=True).stdout.splitlines()
+        for line in out[1:]:
+            parts = line.split(None, 1)
+            if len(parts) == 2:
+                print(f"{parts[1]:<25} {parts[0]:>8} Console                     N/A")
+    except Exception:
+        pass
+    return 0
+
+
+def cmd_taskkill(args):
+    pid = None
+    if "/pid" in [a.lower() for a in args]:
+        idx = [a.lower() for a in args].index("/pid")
+        if idx + 1 < len(args):
+            pid = args[idx + 1]
+    if not pid:
+        print_error("La sintaxis del comando no es correcta. Use taskkill /PID <pid>.")
+        return 1
+    try:
+        os.kill(int(pid), 9)
+        print(f"CORRECTO: se envió la señal de terminación al proceso con PID {pid}.")
+        return 0
+    except Exception:
+        print_error("No se encontró el proceso.")
+        return 1
+
+
+def _run(cmd):
+    try:
+        return subprocess.run(cmd, text=True).returncode
+    except FileNotFoundError:
+        print_error("No se reconoce como un comando interno o externo.")
+        return 1
+
+
+def cmd_ipconfig(args):
+    return _run(["sh", "-c", "ip -brief addr 2>/dev/null || ifconfig -a"])
+
+
+def cmd_ping(args):
+    target = [a for a in args if not a.startswith("-")]
+    if not target:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    return _run(["ping", "-c", "4", target[0]])
+
+
+def cmd_tracert(args):
+    target = [a for a in args if not a.startswith("-")]
+    if not target:
+        return 1
+    return _run(["sh", "-c", f"traceroute {shlex.quote(target[0])} 2>/dev/null || tracepath {shlex.quote(target[0])}"])
+
+
+def cmd_nslookup(args):
+    return _run(["sh", "-c", "nslookup " + " ".join(shlex.quote(a) for a in args) + " 2>/dev/null || getent hosts " + " ".join(shlex.quote(a) for a in args)])
+
+
+def cmd_netstat(args):
+    return _run(["sh", "-c", "ss -tuln 2>/dev/null || netstat -tuln"])
+
+
+def cmd_shutdown(args):
+    mode = "poweroff"
+    if any(a.lower() == "/r" for a in args):
+        mode = "reboot"
+    if any(a.lower() == "/l" for a in args):
+        return _run(["loginctl", "terminate-session", os.environ.get("XDG_SESSION_ID", "")])
+    return _run(["systemctl", mode])
+
+
+def cmd_start(args):
+    if not args:
+        return _run(["kgx"])
+    target = args[0]
+    if target.startswith(("http://", "https://")):
+        return _run(["xdg-open", target])
+    p = posixpath(target)
+    if os.path.exists(p):
+        return _run(["xdg-open", p])
+    return _run([target] + args[1:])
+
+
+def cmd_timeout(args):
+    secs = 5
+    if "/t" in [a.lower() for a in args]:
+        idx = [a.lower() for a in args].index("/t")
+        if idx + 1 < len(args):
+            try:
+                secs = int(args[idx + 1])
+            except ValueError:
+                pass
+    time.sleep(secs)
+    return 0
+
+
+def cmd_title(args):
+    print("\033]0;%s\007" % " ".join(args), end="")
+    return 0
+
+
+def cmd_color(args):
+    return 0
+
+
+def cmd_xcopy(args):
+    paths = [a for a in args if not is_flag(a)]
+    if len(paths) < 2:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    src, dst = posixpath(paths[0]), posixpath(paths[1])
+    try:
+        if os.path.isdir(src):
+            shutil.copytree(src, dst, dirs_exist_ok=True)
+        else:
+            shutil.copy2(src, dst)
+        print("        1 archivo(s) copiado(s).")
+        return 0
+    except OSError:
+        print_error("No se puede copiar.")
+        return 1
+
+
+def cmd_robocopy(args):
+    paths = [a for a in args if not is_flag(a)]
+    if len(paths) < 2:
+        print_error("La sintaxis del comando no es correcta.")
+        return 1
+    try:
+        shutil.copytree(posixpath(paths[0]), posixpath(paths[1]), dirs_exist_ok=True)
+        return 0
+    except OSError:
+        return 1
+
+
+def cmd_help(args):
+    print("""Comandos LNX CMD:
+  dir, cd, md, rd, del, copy, move, ren, type, cls, echo, set, path,
+  where, ver, whoami, hostname, date, time, vol, tree, attrib,
+  find, findstr, more, tasklist, taskkill, ipconfig, ping, tracert,
+  nslookup, netstat, shutdown, start, timeout, title, color, xcopy,
+  robocopy, winget, cmd, help, exit
+""")
+    return 0
+
+
+def cmd_winget(args):
+    store = shutil.which("lnx-store")
+    if store:
+        return subprocess.run([store] + args).returncode
+    print("LNX Store aún no está instalado (llegará en la Fase 5).")
+    return 1
+
+
+BUILTINS = {
+    "dir": cmd_dir, "cd": cmd_cd, "chdir": cmd_cd, "md": cmd_md, "mkdir": cmd_md,
+    "rd": cmd_rd, "rmdir": cmd_rd, "del": cmd_del, "erase": cmd_del,
+    "copy": cmd_copy, "move": cmd_move, "ren": cmd_ren, "rename": cmd_ren,
+    "type": cmd_type, "cls": cmd_cls, "echo": cmd_echo, "set": cmd_set,
+    "path": cmd_path, "where": cmd_where, "ver": cmd_ver, "whoami": cmd_whoami,
+    "hostname": cmd_hostname, "date": cmd_date, "time": cmd_time, "vol": cmd_vol,
+    "tree": cmd_tree, "attrib": cmd_attrib, "find": cmd_find, "findstr": cmd_findstr,
+    "more": cmd_more, "tasklist": cmd_tasklist, "taskkill": cmd_taskkill,
+    "ipconfig": cmd_ipconfig, "ping": cmd_ping, "tracert": cmd_tracert,
+    "nslookup": cmd_nslookup, "netstat": cmd_netstat, "shutdown": cmd_shutdown,
+    "start": cmd_start, "timeout": cmd_timeout, "title": cmd_title, "color": cmd_color,
+    "xcopy": cmd_xcopy, "robocopy": cmd_robocopy, "help": cmd_help, "winget": cmd_winget,
+}
+
+
+def execute_one(line):
+    line = expand_vars(line.strip())
+    if not line:
+        return 0
+    parts = split_args(line)
+    if not parts:
+        return 0
+    cmd = parts[0].lower()
+    if cmd == "cmd" and len(parts) >= 2:
+        if parts[1].lower() in ("/c", "/k"):
+            return execute_line(" ".join(parts[2:]))
+    if cmd == "exit":
+        raise SystemExit(0)
+    if parts[0].lower().endswith((".bat", ".cmd")) and len(parts) == 1:
+        return run_batch(posixpath(parts[0]))
+    if cmd in BUILTINS:
+        return BUILTINS[cmd](parts[1:])
+    # Comando externo
+    return subprocess.run(parts).returncode if shutil.which(parts[0]) else print_error("'" + parts[0] + "' no se reconoce como un comando interno o externo.") or 1
+
+
+def execute_line(line):
+    code = 0
+    for part in split_commands(line):
+        code = execute_one(part)
+    return code
+
+
+def run_batch(path):
+    try:
+        with open(path, "r", errors="replace") as f:
+            lines = [ln.rstrip("\n") for ln in f]
+    except OSError:
+        print_error("No se puede encontrar el archivo por lotes.")
+        return 1
+    labels = {}
+    for i, ln in enumerate(lines):
+        s = ln.strip()
+        if s.startswith(":") and not s.startswith("::"):
+            labels[s[1:].lower()] = i
+    pc, code = 0, 0
+    global ECHO_ON
+    while pc < len(lines):
+        line = lines[pc].strip()
+        pc += 1
+        if not line or line.startswith("::") or line.lower().startswith("rem "):
+            continue
+        if line.startswith("@"):
+            line = line[1:].strip()
+        low = line.lower()
+        if low.startswith("echo off"):
+            ECHO_ON = False
+            continue
+        if low.startswith("echo on"):
+            ECHO_ON = True
+            continue
+        if low.startswith("goto "):
+            target = expand_vars(line[5:].strip().lstrip(":")).lower()
+            if target == "eof":
+                break
+            if target in labels:
+                pc = labels[target] + 1
+                continue
+            print_error("No se encuentra la etiqueta.")
+            return 1
+        if low.startswith("call "):
+            arg = line[5:].strip()
+            if arg.lower().endswith((".bat", ".cmd")):
+                code = run_batch(posixpath(arg))
+            else:
+                code = execute_line(arg)
+            continue
+        if low.startswith("if "):
+            rest = line[3:].strip()
+            negate = rest.lower().startswith("not ")
+            if negate:
+                rest = rest[4:].lstrip()
+            m = re.match(r"exist\s+(\S+)\s+(.*)", rest, re.I)
+            if m:
+                cond = os.path.exists(posixpath(expand_vars(m.group(1))))
+                if negate:
+                    cond = not cond
+                if cond:
+                    code = execute_line(m.group(2))
+                continue
+            m = re.match(r'"?([^"=]+)"?\s*==\s*"?([^"]*)"?\s+(.*)', rest)
+            if m:
+                cond = expand_vars(m.group(1)).strip() == expand_vars(m.group(2)).strip()
+                if negate:
+                    cond = not cond
+                if cond:
+                    code = execute_line(m.group(3))
+                continue
+            print_error("Sintaxis IF no soportada.")
+            continue
+        if low in ("exit", "exit /b"):
+            return code
+        if low.startswith("set "):
+            code = cmd_set([line[4:].strip()])
+            continue
+        if ECHO_ON and not low.startswith("echo "):
+            print(winpath(os.getcwd()) + ">" + line)
+        code = execute_line(line)
+    return code
+
+
+def prompt():
+    p = winpath(os.getcwd())
+    if not p.endswith(">"):
+        p += ">"
+    return p
+
+
+def main():
+    args = sys.argv[1:]
+    if args and args[0].lower() in ("/c", "/k"):
+        command = " ".join(args[1:])
+        args = []
+        return execute_line(command)
+    if args:
+        if args[0].lower() in ("-h", "--help", "/?"):
+            cmd_help([])
+            return 0
+        if args[0].lower().endswith((".bat", ".cmd")):
+            return run_batch(posixpath(args[0]))
+        return execute_line(" ".join(args))
+    print("LNX CMD 1.0 — escribe 'help' para ver comandos, 'exit' para salir.")
+    while True:
+        try:
+            line = input(prompt())
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        try:
+            execute_line(line)
+        except SystemExit:
+            break
+        except Exception as ex:
+            print_error(f"Error: {ex}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
