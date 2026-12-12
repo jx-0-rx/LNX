@@ -10,6 +10,7 @@ WORK=/home/lnx/work
 OUT=/home/lnx/iso-out
 
 echo "==> Preparando perfil desde releng"
+mkdir -p /home/lnx/profiles
 rm -rf "$PROFILE" "$WORK"
 mkdir -p "$OUT"
 cp -a "$RELENG" "$PROFILE"
