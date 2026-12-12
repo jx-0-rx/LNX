@@ -3,6 +3,7 @@
 downloads/
 build/
 docs/entorno/
+docs/lfs/book/
 
 # Imágenes y artefactos
 *.img

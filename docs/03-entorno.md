@@ -14,7 +14,7 @@
 | Componente | Detalle |
 |---|---|
 | SO | Windows 11 |
-| WSL2 | Ubuntu 24.04.5 LTS (kernel 6.18) |
+| WSL2 | Ubuntu 24.04.5 LTS (kernel 6.18), usuario `xt` |
 | Host LFS | Ubuntu 24.04, `sudo` sin contraseña |
 | Pruebas | QEMU 11.x (Windows), OVMF/UEFI |
 
@@ -39,7 +39,7 @@
 
 ## Restricciones y mitigaciones
 
-1. **Disco:** 46 GB libres. Mitigación: imagen dispersa, borrar tarballs tras extraer, limpiar árboles de compilación por paquete, `sparseVhd` en WSL.
+1. **Disco:** 46 GB libres. Mitigación: imagen dispersa, borrar tarballs tras extraer, limpiar árboles de compilación por paquete y vigilar el crecimiento del vhdx de WSL (vive en `C:`).
 2. **RAM:** 11.8 GB totales. Mitigación: WSL a 7 GB, compilaciones paralelas moderadas (`-j8` en pasos pesados).
 3. **Sin Docker/VirtualBox:** no hacen falta; WSL2 + QEMU cubren build y pruebas.
 4. **9p (`/mnt/c`) es lento:** el build vive dentro de la imagen ext4; solo docs/scripts se editan en `C:`.
