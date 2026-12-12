@@ -20,8 +20,8 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
       `gnome`, `gdm`, `mesa`, `vulkan-radeon`, `bluez`, `cups`, `fwupd`
 - [x] Branding básico: `os-release`, hostname, issue, GDM y mensaje de bienvenida
 - [ ] Branding final: logo, wallpapers, Plymouth, tema GDM
-- [ ] **Botones clásicos** minimizar/maximizar/cerrar (perfil dconf)
-- [ ] **LNX Keys**: preset de atajos Windows + selector en Ajustes
+- [x] **Botones clásicos** minimizar/maximizar/cerrar (verificado en Nautilus)
+- [x] **LNX Keys (base)**: `Win+E`, `Win+R`, `Ctrl+Shift+Esc` configurados
 - [x] Soporte AMD/Intel (Mesa + Vulkan + firmware); NVIDIA propietario pendiente
 - [x] ISO booteable en QEMU (GDM + GNOME funcionando)
 - [ ] Instalador Calamares (Fase 6)
@@ -30,12 +30,13 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 
 ## Fase 2 — Gaming de fábrica
 
-- [ ] Multilib habilitado + drivers 32-bit
-- [ ] Steam, Heroic, Lutris, Bottles, ProtonUp-Qt, MangoHud, GameMode
-- [ ] Proton-GE, DXVK, VKD3D; reglas udev para mandos
-- [ ] Pruebas: juego nativo Vulkan + juego Windows vía Proton
+- [x] Multilib habilitado + drivers 32-bit (Mesa/Vulkan)
+- [x] Steam, Lutris, GameMode, MangoHud y Goverlay instalados y verificados en el ISO
+- [ ] Heroic, Bottles y ProtonUp-Qt (vía AUR/Store en Fase 5)
+- [ ] Proton-GE/DXVK/VKD3D y reglas udev para mandos (Steam incluye `steam-devices`)
+- [ ] Pruebas: juego nativo Vulkan + juego Windows vía Proton (pendiente hardware real)
 
-**Criterio de salida:** jugar en hardware real con rendimiento razonable.
+**Criterio de salida:** jugar en hardware real con rendimiento razonable. *(Pendiente de prueba en equipo real; el stack está validado en QEMU.)*
 
 ## Fase 3 — Android nativo y Play Store
 

@@ -56,6 +56,18 @@
 - Pendiente de Fase 1: botones clásicos (dconf), LNX Keys, branding final (logo/wallpapers/Plymouth); Calamares queda para Fase 6.
 
 **Siguiente:** botones + LNX Keys y después Fase 2 (gaming).
+
+## 2026-12-12 — Fase 2 validada
+
+- ISO de 2.5 GB con Steam 1.0.0.87, Lutris 0.5.23, GameMode 1.8.2, MangoHud 0.8.4 y Goverlay 2.0.
+- GNOME con wallpaper LNX OS, dock con Firefox/Archivos/Terminal/Steam/Lutris.
+- **Botones clásicos** minimizar/maximizar/cerrar visibles en Nautilus; `button-layout` verificado por dconf.
+- LNX Keys base: 3 keybindings (`Win+E`, `Win+R`, `Ctrl+Shift+Esc`) verificados.
+- Consola serial habilitada (`console=ttyS0`) para pruebas automatizadas dentro del live.
+- Capturas: `docs/screenshots/fase2-gnome.png` y `fase2-wallpaper.png`.
+- Pendiente: Heroic/Bottles/ProtonUp-Qt vía Store (Fase 5) y prueba de juegos en hardware real.
+
+**Siguiente:** Fase 3 (Waydroid + Play Store).
 - Documentación, README y ADR actualizados al pivote. LNX Forge queda para después de la Fase 6.
 
 **Siguiente:** validar la ISO en QEMU y crear el perfil `lnx-os` con GNOME, branding y UX.
