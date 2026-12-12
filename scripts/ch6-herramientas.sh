@@ -23,6 +23,9 @@ ts() { printf '\n===== [%s] %s =====\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 
 cd "$SRC"
 
+ts "Limpieza de fuentes extraídas del capítulo 5"
+rm -rf binutils-2.47 gcc-16.2.0 glibc-2.44 linux-7.1.8
+
 ts "6.2 M4-1.4.21"
 rm -rf m4-1.4.21
 tar -xf m4-1.4.21.tar.xz
@@ -297,6 +300,11 @@ make -j"$GCC_JOBS"
 make DESTDIR=$LFS install
 ln -sv gcc $LFS/usr/bin/cc
 cd "$SRC"
+
+ts "6.19 Limpieza de fuentes extraídas del capítulo 6"
+rm -rf m4-1.4.21 ncurses-6.6 bash-5.3 coreutils-9.11 diffutils-3.12 file-5.48 \
+      findutils-4.11.0 gawk-5.4.1 grep-3.12 gzip-1.14 make-4.4.1 patch-2.8 \
+      sed-4.10 tar-1.35 xz-5.8.3 binutils-2.47 gcc-16.2.0
 
 ts "Verificación del capítulo 6"
 ls -l "$LFS/bin/sh" "$LFS/usr/bin/cc"

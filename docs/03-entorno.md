@@ -7,7 +7,7 @@
 | CPU | 16 hilos lógicos |
 | RAM | 11.8 GB (WSL configurado a 7 GB + 4 GB swap) |
 | GPU | AMD Radeon 860M (iGPU RDNA) |
-| Disco | `C:` ~46 GB libres, `G:` ~44 GB libres (⚠️ restricción principal) |
+| Disco | `C:` ~25 GB libres y bajando (⚠️ restricción principal); `G:` es Google Drive, no un disco local |
 
 ## Software anfitrión
 
@@ -39,7 +39,12 @@
 
 ## Restricciones y mitigaciones
 
-1. **Disco:** 46 GB libres. Mitigación: imagen dispersa, borrar tarballs tras extraer, limpiar árboles de compilación por paquete y vigilar el crecimiento del vhdx de WSL (vive en `C:`).
+1. **Disco:** solo hay un disco local (`C:`, unos 25 GB libres). Mitigación: limpiar los árboles de compilación tras cada capítulo, conservar solo tarballs y compactar el vhdx de WSL (`wsl --manage Ubuntu-24.04 --set-sparse true` con WSL apagado). Google Drive (`G:`) se usa únicamente para respaldos y artefactos, nunca como disco de compilación.
 2. **RAM:** 11.8 GB totales. Mitigación: WSL a 7 GB, compilaciones paralelas moderadas (`-j8` en pasos pesados).
 3. **Sin Docker/VirtualBox:** no hacen falta; WSL2 + QEMU cubren build y pruebas.
 4. **9p (`/mnt/c`) es lento:** el build vive dentro de la imagen ext4; solo docs/scripts se editan en `C:`.
+5. **vhdx de WSL:** `ext4.vhdx` ocupa ~29 GB (distro + build). Crece pero no se encoge solo; tras limpiar se convierte a disperso para devolver espacio a `C:`.
+
+## Uso de Google Drive
+
+`G:` es la unidad virtual de Google Drive (contiene «Mi unidad»). No es almacenamiento de bloque: sirve para respaldar tarballs, logs, documentación y el ISO final, pero **no** para compilar ni montar la imagen ext4.

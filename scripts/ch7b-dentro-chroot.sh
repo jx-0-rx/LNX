@@ -189,4 +189,8 @@ rm -rf /usr/share/{info,man,doc}/*
 find /usr/{lib,libexec} -name \*.la -delete
 rm -rf /tools
 
+ts "7.14 Limpieza de fuentes extraídas del capítulo 7"
+cd "$SRC"
+rm -rf gettext-1.0 bison-3.8.2 perl-5.44.0 Python-3.14.7 texinfo-7.3 util-linux-2.42.2
+
 ts "Capítulo 7 dentro del chroot: OK"
