@@ -80,7 +80,6 @@ chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-look"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-look-gui"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-android-setup.desktop"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-look.desktop"
-chmod 644 "$PROFILE/airootfs/etc/modules-load.d/waydroid.conf"
 
 echo "==> Compilando base dconf del sistema"
 pacman -S --needed --noconfirm dconf >/dev/null
