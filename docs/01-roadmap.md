@@ -1,73 +1,94 @@
 # Hoja de ruta — LNX OS
 
-Estrategia: **LFS** da el sistema base; **BLFS** aporta el stack gráfico (GNOME) y utilidades; encima construimos las capas propias (gaming, Android, Windows).
+Estrategia: **LFS** da el sistema base; **BLFS** aporta el stack gráfico (GNOME) y utilidades; encima construimos el **ecosistema LNX** (Shell, CMD, Store, Migrate, Keys) y las capas de compatibilidad (gaming, Android, Windows).
 
 ## Fase 0 — Preparación del entorno ✅
 
 - [x] Espacio de trabajo y documentación
 - [x] Verificación de hardware
 - [x] Ubuntu 24.04 (WSL2) como host de compilación
-- [x] Dependencias del host + `version-check.sh` del libro sin errores
+- [x] Dependencias del host + `version-check.sh` sin errores
 - [x] Libro LFS 13.1-systemd y listas oficiales de paquetes
 - [x] Ajustes de WSL (RAM/swap)
 - **Criterio de salida:** entorno validado según el capítulo 2 del libro.
 
 ## Fase 1 — Sistema base LFS
 
-- [ ] Imagen ext4 dedicada de 25 GB montada en `/mnt/lfs` + usuario `lfs`
+- [ ] Imagen ext4 dedicada montada en `/mnt/lfs` + usuario `lfs`
+      *(imagen creada; toolchain en curso)*
 - [ ] Toolchain temporal (capítulos 5–6)
 - [ ] Chroot y sistema final (capítulos 7–8)
 - [ ] Configuración del sistema (capítulo 9)
 - [ ] Kernel + GRUB (capítulo 10)
-      - amdgpu/RADV, firmware AMD
-      - `binder` + `ashmem` para Waydroid (fase 4)
+      - drivers amplios: amdgpu/i915/xe/nouveau, Wi-Fi, BT, audio, cámaras, impresoras
+      - `ntfs3`/exfat (migración), `binder`/`ashmem` (Waydroid)
 - [ ] Primer arranque en QEMU
 
 **Criterio de salida:** login en consola del sistema propio dentro de QEMU.
 
-## Fase 2 — BLFS base y GNOME
+## Fase 2 — BLFS base, GNOME y experiencia Windows-like
 
-- [ ] Red: NetworkManager, `linux-firmware`, WiFi/Bluetooth
+- [ ] Red: NetworkManager, `linux-firmware`, microcódigo, WiFi/Bluetooth
 - [ ] Audio: ALSA + PipeWire + WirePlumber
-- [ ] Gráficos: Wayland, Xorg (compatibilidad), Mesa (RADV), Vulkan loader
-- [ ] GNOME completo + apps esenciales (Nautilus, Terminal, Firefox, ajustes…)
-- [ ] GDM con sesión Wayland
+- [ ] Gráficos: Wayland, Xorg (compatibilidad), Mesa (RADV/ANV), Vulkan, VA-API
+- [ ] GNOME completo + apps esenciales + GDM con Wayland
+- [ ] **Botones clásicos** minimizar/maximizar/cerrar (dconf del sistema)
+- [ ] **LNX Keys**: preset de atajos Windows + selector en Ajustes
+- [ ] Impresoras (CUPS), escáneres (SANE), `fwupd`
 
-**Criterio de salida:** escritorio GNOME funcional en QEMU y en hardware real.
+**Criterio de salida:** escritorio GNOME funcional con atajos y botones familiares.
 
-## Fase 3 — Gaming
+## Fase 3 — Gaming de fábrica
 
 - [ ] Multilib (32-bit) y drivers 32-bit
-- [ ] Steam (ruta a decidir: nativa vs Flatpak — ver ADR-006)
-- [ ] Proton-GE, DXVK, VKD3D
-- [ ] GameMode, MangoHud y reglas udev para mandos
+- [ ] Steam (nativa o Flatpak — decidir en esta fase, ADR-006)
+- [ ] Heroic, Lutris, Bottles, ProtonUp-Qt, MangoHud, GameMode
+- [ ] Proton-GE, DXVK, VKD3D; reglas udev para mandos
 - [ ] Pruebas: juego nativo Vulkan + juego Windows vía Proton
 
 **Criterio de salida:** jugar en el hardware real con rendimiento razonable.
 
-## Fase 4 — Integración Android
+## Fase 4 — Android nativo y Play Store
 
-- [ ] `adb` + `scrcpy` (USB y WiFi)
-- [ ] Reglas udev para dispositivos Android
+- [ ] `adb` + `scrcpy` (USB y WiFi) + reglas udev
 - [ ] GSConnect (notificaciones, archivos, llamadas)
-- [ ] Waydroid (aprovecha `binder`/`ashmem` del kernel de la Fase 1)
+- [ ] Waydroid con `binder`/`ashmem` y aceleración GPU
+- [ ] Asistente GApps + Play Store **bajo demanda** (no redistribuido)
+- [ ] Proveedor "Android" en LNX Store
 
-**Criterio de salida:** control del móvil desde el escritorio y apps Android en ventana.
+**Criterio de salida:** app Android en ventana y Play Store operativo tras el asistente.
 
-## Fase 5 — Aplicaciones Windows (.exe)
+## Fase 5 — Compatibilidad Windows y LNX CMD
 
-- [ ] Wine 64-bit y 32-bit + Mono/Gecko
-- [ ] winetricks, fuentes y configuraciones comunes
-- [ ] Bottles (opcional)
-- [ ] Asociaciones de archivos y entradas de menú
+- [ ] Wine 64/32-bit + Mono/Gecko + winetricks
+- [ ] DXVK/VKD3D, Proton-GE; lanzador `.exe` y asociaciones
+- [ ] **LNX Wine**: gestor gráfico de prefijos
+- [ ] **LNX CMD** integrado (`lnx-cmd`, scripts `.bat`, `winget` → Store)
+- [ ] Proveedor "Microsoft Store" experimental (Win32/MSIX, solo apps gratuitas)
+- [ ] Etiquetas de compatibilidad y mensajes claros en LNX Store
 
-**Criterio de salida:** instalar y ejecutar `.exe` típicos y juegos DirectX 9–11 vía Proton/DXVK.
+**Criterio de salida:** `.exe` típicos funcionan; CMD ejecuta scripts; MS Store marca qué funciona.
 
-## Fase 6 — Producto
+## Fase 6 — Suite LNX, producto e ISO
 
-- [ ] Branding: logo, Plymouth, GDM, fondos
+- [ ] **lnxpkg**: formato `.lnx`, firmas Ed25519, repos HTTPS, rollback
+- [ ] **LNX Shell** (`lnx`): CLI completa + dashboard TUI
+- [ ] **LNX Store**: GUI GTK4 + daemon `lnxd` con proveedores
+- [ ] **LNX Migrate**: asistente local desde Windows (live e instalado)
+- [ ] Branding: logo, Plymouth, GDM, fondos, sonidos
 - [ ] ISO live + instalador (Calamares o propio)
-- [ ] Repositorio de paquetes y actualizaciones
-- [ ] Documentación de usuario
 
-**Criterio de salida:** ISO instalable y reproducible.
+**Criterio de salida:** ISO instalable, store propio funcionando y migración de prueba completada.
+
+## Fase 7 — Madurez
+
+- [ ] Matriz de hardware y reportes `lnx hardware`
+- [ ] Actualizaciones seguras y canales (estable/beta)
+- [ ] Documentación de usuario y de desarrollo
+- [ ] Pruebas de regresión del ecosistema
+
+**Criterio de salida:** release `1.0` candidata.
+
+## Trabajo paralelo
+
+LNX CMD, LNX Migrate y el esqueleto de LNX Shell no dependen del sistema base: se pueden prototipar en el host (Ubuntu/WSL) y empaquetar cuando LNX OS esté listo.

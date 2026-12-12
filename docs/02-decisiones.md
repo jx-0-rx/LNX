@@ -123,3 +123,87 @@ Se decidirá con evidencia cuando la Fase 2 esté estable.
 **Decisión:** La distro se llama **LNX OS**. Versión de desarrollo `0.1` (etiquetas `0.x` hasta la primera ISO instalable).
 
 **Consecuencias:** Branding y repositorio podrán usar el nombre desde el inicio.
+
+---
+
+## ADR-011 — LNX Suite: Python 3 + GTK4 + D-Bus
+
+**Fecha:** 2026-12-12
+
+**Contexto:** LNX Shell, CMD, Store y Migrate deben iterar rápido con un equipo pequeño.
+
+**Decisión:** Python 3.14 + GTK4/libadwaita para GUI, Rich/Textual para CLI/TUI y un daemon D-Bus común (`lnxd`). Código en `suite/` del repositorio.
+
+**Consecuencias:** Desarrollo rápido y legible; dependencias Python empaquetadas en `lnxpkg`; revisar rendimiento del intérprete CMD.
+
+---
+
+## ADR-012 — Play Store vía Waydroid con GApps bajo demanda
+
+**Fecha:** 2026-12-12
+
+**Contexto:** Se pide Play Store nativo, pero GApps no es redistribuible y añade riesgos legales.
+
+**Decisión:** Waydroid con `binder`/`ashmem` y GPU del host. El asistente de LNX Store descarga GApps **a petición del usuario**, aceptando sus términos. El ISO no incluye GApps.
+
+**Consecuencias:** Apps Android en ventanas; SafetyNet/Play Integrity puede fallar; sin Widevine; el usuario asume los términos de Google.
+
+---
+
+## ADR-013 — Microsoft Store experimental vía Wine
+
+**Fecha:** 2026-12-12
+
+**Contexto:** La mayoría de apps de Microsoft Store son UWP/MSIX; Wine soporta Win32 de forma parcial.
+
+**Decisión:** Proveedor experimental en LNX Store para apps gratuitas con cuenta del usuario: descarga MSIX/Win32, extrae y ejecuta en prefijo Wine con DXVK. Etiqueta de compatibilidad visible y fallo explícito para UWP no soportado.
+
+**Consecuencias:** Solo un subconjunto funcional; sin DRM; la legalidad corre a cargo del usuario; se documenta como beta.
+
+---
+
+## ADR-014 — lnxpkg como gestor de paquetes propio
+
+**Fecha:** 2026-12-12
+
+**Contexto:** LFS no incluye gestor; se necesitan repos y actualizaciones integradas en LNX Store.
+
+**Decisión:** Formato `.lnx` (tar + zstd + manifiesto + firma Ed25519), base de datos SQLite, repos HTTPS firmados, transacciones atómicas con rollback básico y CLI/API para la Store.
+
+**Consecuencias:** Control e integración totales; hay que mantener resolución de dependencias y seguridad; si crece, evaluar adoptar `pacman`.
+
+---
+
+## ADR-015 — Kernel de amplio soporte de hardware
+
+**Fecha:** 2026-12-12
+
+**Contexto:** Se pide soporte de varios drivers y hardware; LFS por defecto trae un kernel mínimo.
+
+**Decisión:** Configuración modular tipo distro para Linux 7.x: GPU (amdgpu/i915/xe/nouveau), Wi-Fi/BT, audio, cámaras, impresoras, almacenamiento, FS (`ntfs3`, exfat), Thunderbolt/USB4; `linux-firmware` y microcódigo; `binder`/`ashmem`; NVIDIA propietario como opción.
+
+**Consecuencias:** Mejor compatibilidad y mayor tamaño de build/ISO; requiere matriz de pruebas; no se promete cobertura del 100 %.
+
+---
+
+## ADR-016 — Experiencia familiar de Windows
+
+**Fecha:** 2026-12-12
+
+**Contexto:** Muchos usuarios vienen de Windows y esperan botones y atajos conocidos.
+
+**Decisión:** Botones minimizar/maximizar/cerrar vía perfil dconf; `lnx-keys` con preset Windows; `lnx-cmd` compatible con `cmd.exe`.
+
+**Consecuencias:** Curva de aprendizaje menor; Wayland limita algunos atajos globales; se documentan diferencias.
+
+---
+
+## ADR-017 — LNX Migrate local, sin nube
+
+**Fecha:** 2026-12-12
+
+**Contexto:** Migrar archivos de Windows debe ser sencillo y privado.
+
+**Decisión:** Asistente GTK4 + CLI que lee NTFS con `ntfs-3g` desde live o sistema instalado, con categorías, verificación y reporte. Nada sale del equipo.
+
+**Consecuencias:** Migración guiada; hay que manejar perfiles y credenciales con cuidado; NTFS montado en solo lectura durante el live por seguridad.

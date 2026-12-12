@@ -16,4 +16,23 @@
 - Repositorio git inicializado; commit `e00d619` con documentación y scripts.
 - Registradas decisiones ADR-001…010.
 
-**Siguiente:** verificar `md5sums` de las fuentes y comenzar el toolchain temporal (capítulo 5).
+- `md5sums` verificado: **94/94 OK**.
+- Lanzado el capítulo 5 (toolchain cruzada) en segundo plano.
+- Escritos los scripts de los capítulos 6 y 7 (herramientas temporales y chroot).
+
+**Siguiente:** completar capítulo 5 y encadenar 6 y 7.
+
+### Añadido al plan (mismo día)
+
+Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-lnx.md):
+
+- Soporte amplio de drivers/hardware (kernel modular + firmware + microcódigo).
+- Apps de fábrica para juegos (Steam, Heroic, Lutris, Bottles…).
+- Play Store nativo vía Waydroid (GApps bajo demanda, no redistribuidos).
+- LNX Keys: atajos familiares de Windows en GNOME.
+- LNX Shell: CLI/TUI de gestión total.
+- LNX CMD: shell compatible con `cmd.exe`.
+- LNX Store: tienda unificada con proveedores (lnxpkg, Flatpak, Steam, Android, MS Store experimental).
+- LNX Migrate: migración local de archivos desde Windows.
+- Botones clásicos minimizar/maximizar/cerrar en GNOME.
+- Decisiones registradas: ADR-011 a ADR-017.

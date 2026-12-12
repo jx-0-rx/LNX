@@ -2,17 +2,20 @@
 
 Distro Linux construida **desde cero** con [Linux From Scratch](https://www.linuxfromscratch.org/lfs/) (LFS 13.1-systemd) y [Beyond Linux From Scratch](https://www.linuxfromscratch.org/blfs/) (BLFS 13.1).
 
-**Objetivo:** un sistema de uso diario con GNOME, orientado también a gaming, con integración directa con Android y capacidad de ejecutar aplicaciones Windows (`.exe`).
+**Objetivo:** un sistema de uso diario con GNOME, soporte amplio de hardware, orientado también a gaming, con integración directa con Android (Play Store incluido) y capacidad de ejecutar aplicaciones Windows (`.exe`).
+
+**Ecosistema propio:** LNX Shell (gestión total), LNX CMD (compatibilidad `cmd.exe`), LNX Store (tiendas unificadas), LNX Migrate (migración desde Windows) y LNX Keys (atajos familiares). Ver [docs/05-ecosistema-lnx.md](docs/05-ecosistema-lnx.md).
 
 ## Estado
 
 - [x] **Fase 0** — Preparación del entorno
 - [ ] **Fase 1** — Sistema base LFS (booteable en QEMU)
-- [ ] **Fase 2** — BLFS base + GNOME
-- [ ] **Fase 3** — Gaming (Steam, Proton, Vulkan)
-- [ ] **Fase 4** — Integración Android (scrcpy, GSConnect, Waydroid)
-- [ ] **Fase 5** — Aplicaciones Windows (Wine, Proton)
-- [ ] **Fase 6** — Branding, ISO live e instalador
+- [ ] **Fase 2** — BLFS + GNOME + drivers + botones clásicos + LNX Keys
+- [ ] **Fase 3** — Gaming de fábrica (Steam, Heroic, Lutris, Proton)
+- [ ] **Fase 4** — Android nativo + Play Store (Waydroid, scrcpy, GSConnect)
+- [ ] **Fase 5** — Windows (Wine, LNX CMD, MS Store experimental)
+- [ ] **Fase 6** — Suite LNX (Shell, Store, Migrate) + ISO e instalador
+- [ ] **Fase 7** — Madurez y matriz de hardware
 
 ## Base técnica
 
@@ -51,3 +54,4 @@ Detalles en [docs/03-entorno.md](docs/03-entorno.md).
 - [Decisiones técnicas (ADR)](docs/02-decisiones.md)
 - [Entorno](docs/03-entorno.md)
 - [Diario de construcción](docs/04-diario.md)
+- [Ecosistema LNX](docs/05-ecosistema-lnx.md)
