@@ -1,0 +1,29 @@
+[org/gnome/desktop/wm/preferences]
+button-layout='appmenu:minimize,maximize,close'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/lnx/lnx-wallpaper.svg'
+picture-uri-dark='file:///usr/share/backgrounds/lnx/lnx-wallpaper.svg'
+primary-color='#050b18'
+color-shading-type='solid'
+
+[org/gnome/shell]
+favorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop', 'steam.desktop', 'net.lutris.Lutris.desktop']
+
+[org/gnome/settings-daemon/plugins/media-keys]
+custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom2/']
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0]
+name='Archivos (Win+E)'
+command='nautilus --new-window'
+binding='<Super>e'
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1]
+name='Terminal (Win+R)'
+command='kgx'
+binding='<Super>r'
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom2]
+name='Monitor del sistema (Ctrl+Shift+Esc)'
+command='gnome-system-monitor'
+binding='<Control><Shift>Escape'

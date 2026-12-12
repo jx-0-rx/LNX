@@ -2,6 +2,8 @@
 gnome
 gdm
 gnome-tweaks
+gnome-console
+gnome-system-monitor
 networkmanager
 pipewire
 pipewire-alsa
@@ -33,3 +35,16 @@ vim
 htop
 fwupd
 power-profiles-daemon
+dconf
+
+# Fase 2 — Gaming
+steam
+lutris
+gamemode
+lib32-gamemode
+mangohud
+lib32-mangohud
+goverlay
+lib32-mesa
+lib32-vulkan-radeon
+lib32-vulkan-intel

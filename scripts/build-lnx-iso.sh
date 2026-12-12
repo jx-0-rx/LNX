@@ -18,6 +18,11 @@ cp -a "$RELENG" "$PROFILE"
 echo "==> Aplicando overlay de LNX OS"
 cp -a "$REPO/iso/lnx-os/airootfs/." "$PROFILE/airootfs/"
 
+echo "==> Habilitando multilib en el perfil"
+if ! grep -q '^\[multilib\]' "$PROFILE/pacman.conf"; then
+    printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$PROFILE/pacman.conf"
+fi
+
 echo "==> Añadiendo paquetes"
 cat "$REPO/iso/lnx-os/packages.extra" >> "$PROFILE/packages.x86_64"
 
@@ -27,6 +32,8 @@ sed -i 's/^iso_label=.*/iso_label="LNX_OS"/'         "$PROFILE/profiledef.sh"
 sed -i 's/^iso_publisher=.*/iso_publisher="LNX OS"/' "$PROFILE/profiledef.sh"
 sed -i 's/^iso_application=.*/iso_application="LNX OS Live"/' "$PROFILE/profiledef.sh"
 sed -i 's/^iso_version=.*/iso_version="0.1"/'        "$PROFILE/profiledef.sh"
+grep -q '^kernel_params_x86_64=' "$PROFILE/profiledef.sh" || echo 'kernel_params_x86_64="console=ttyS0,115200"' >> "$PROFILE/profiledef.sh"
+sed -i "s|^airootfs_image_tool_options=.*|airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')|" "$PROFILE/profiledef.sh"
 
 echo "==> Habilitando servicios"
 WANTS="$PROFILE/airootfs/etc/systemd/system/multi-user.target.wants"
@@ -38,6 +45,7 @@ ln -sf /usr/lib/systemd/system/gdm.service            "$WANTS/gdm.service"
 ln -sf /usr/lib/systemd/system/NetworkManager.service "$WANTS/NetworkManager.service"
 ln -sf /usr/lib/systemd/system/bluetooth.service      "$WANTS/bluetooth.service"
 ln -sf /usr/lib/systemd/system/systemd-timesyncd.service "$WANTS/systemd-timesyncd.service"
+ln -sf /usr/lib/systemd/system/serial-getty@.service  "$WANTS/serial-getty@ttyS0.service"
 
 echo "==> Enmascarando gnome-initial-setup"
 mkdir -p "$PROFILE/airootfs/etc/systemd/user"
@@ -48,6 +56,13 @@ chmod 440 "$PROFILE/airootfs/etc/sudoers.d/10-lnx"
 chmod 644 "$PROFILE/airootfs/etc/os-release" "$PROFILE/airootfs/etc/issue" "$PROFILE/airootfs/etc/hostname"
 chmod 644 "$PROFILE/airootfs/etc/sysusers.d/10-lnx.conf" "$PROFILE/airootfs/etc/tmpfiles.d/10-lnx.conf"
 chmod 644 "$PROFILE/airootfs/etc/gdm/custom.conf"
+chmod 644 "$PROFILE/airootfs/usr/share/backgrounds/lnx/lnx-wallpaper.svg"
+
+echo "==> Compilando base dconf del sistema"
+pacman -S --needed --noconfirm dconf >/dev/null
+mkdir -p "$PROFILE/airootfs/etc/dconf/db"
+dconf compile "$PROFILE/airootfs/etc/dconf/db/local" "$PROFILE/airootfs/etc/dconf/db/local.d"
+chmod 644 "$PROFILE/airootfs/etc/dconf/db/local" "$PROFILE/airootfs/etc/dconf/profile/user"
 
 echo "==> mkarchiso"
 mkarchiso -v -w "$WORK" -o "$OUT" "$PROFILE"
