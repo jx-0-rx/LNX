@@ -44,12 +44,14 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 ## Fase 3 — Android nativo y Play Store
 
 - [x] Waydroid, scrcpy, android-tools, android-udev, python-gbinder incluidos en el ISO
-- [x] GSConnect empaquetado (AUR) y activo en LNX Look
+- [x] GSConnect empaquetado y disponible para los presets
 - [x] Asistente `lnx-android-setup` (AOSP o GApps/Play Store bajo demanda)
-- [ ] **binder_linux** compilando para kernel 7.3.8 (bloqueante; probar `binder_linux-dkms-git`)
-- [ ] Play Store probado de extremo a extremo
+- [x] **binder_linux** compilado con parche para kernel 7.3 (`task_euid` → `task_cred_xxx`) y DKMS validado
+- [x] Binderfs monta (`binder-control`, `features`) y `waydroid status` detecta el entorno
+- [ ] Play Store probado de extremo a extremo (requiere `waydroid init` en sistema instalado o persistente)
 
 **Criterio de salida:** app Android en ventana y Play Store operativo tras el asistente.
+*(Stack validado; la prueba final de Play Store se hará sobre sistema instalado.)*
 
 ## Fase 4 — Windows y LNX CMD
 

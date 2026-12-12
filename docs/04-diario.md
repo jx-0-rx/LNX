@@ -79,6 +79,18 @@
 - **Pendiente Fase 3:** `binder_linux-dkms` 7.1 falla al compilar contra kernel 7.3.8. Se probará `binder_linux-dkms-git` (AUR) antes de reconstruir.
 
 **Siguiente:** arreglar binder, reconstruir ISO con UI estable y validar Waydroid/Play Store.
+
+## 2026-12-12 — Fase 3 validada
+
+- Causa del “pantalla negra”: el parámetro de kernel `console=tty0` impedía que QEMU presentara la sesión gráfica. Revertido a `console=ttyS0,115200` y GNOME renderiza correctamente.
+- **binder_linux** parcheado (`task_euid` → `task_cred_xxx`), DKMS compila para 7.3.8, módulo instalado y binderfs monta (`binder-control`, `features`).
+- **Windows por defecto** (Dash-to-Panel + ArcMenu) validado con captura; **macOS** conmutable con `lnx-look` (Dash-to-Dock + Unite) validado.
+- `waydroid status` responde “no inicializado”; el asistente instala AOSP o GApps/Play Store bajo demanda.
+- Pendientes cosméticos: permisos de `lnx-look` en el ISO (añadido a tmpfiles) y ocultar `gnome-tour` (se lanza aparte del welcome dialog).
+- Pendiente funcional: prueba completa de Play Store en sistema instalado.
+- Capturas finales: `docs/screenshots/lnx-look-windows-final.png` y `lnx-look-macos-final.png`.
+
+**Siguiente:** Fase 4 — Wine + LNX CMD + MS Store experimental.
 - Documentación, README y ADR actualizados al pivote. LNX Forge queda para después de la Fase 6.
 
 **Siguiente:** validar la ISO en QEMU y crear el perfil `lnx-os` con GNOME, branding y UX.
