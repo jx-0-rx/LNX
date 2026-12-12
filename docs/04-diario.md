@@ -91,6 +91,18 @@
 - Capturas finales: `docs/screenshots/lnx-look-windows-final.png` y `lnx-look-macos-final.png`.
 
 **Siguiente:** Fase 4 — Wine + LNX CMD + MS Store experimental.
+
+## 2026-12-12 — Fase 4 validada
+
+- ISO de 2.89 GB con **Wine 11.23**, wine-mono/gecko, winetricks, msitools y cabextract.
+- **LNX CMD 1.0** operativo: `ver`, `whoami`, `dir`, variables `%VAR%`, `set`, comandos externos y base de scripts `.bat`.
+- **LNX MS Store (experimental)** operativo: `--help`, extracción MSIX/AppX/MSI y prefijo Wine.
+- `lnx-look` ahora ejecuta y responde `windows`; permisos corregidos vía tmpfiles.
+- Binder DKMS y GNOME Windows/macOS siguen funcionando.
+- Pendiente menor: el Tour lanza `/usr/bin/gnome-tour` por ruta absoluta; se neutraliza con `L+` en tmpfiles para la próxima build.
+- Pendiente funcional: prueba gráfica de un `.exe` real y proveedor MS Store dentro de LNX Store.
+
+**Siguiente:** Fase 5 — LNX Shell + LNX Store + LNX Migrate + repo propio.
 - Documentación, README y ADR actualizados al pivote. LNX Forge queda para después de la Fase 6.
 
 **Siguiente:** validar la ISO en QEMU y crear el perfil `lnx-os` con GNOME, branding y UX.

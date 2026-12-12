@@ -55,13 +55,15 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 
 ## Fase 4 — Windows y LNX CMD
 
-- [ ] Wine staging + Mono/Gecko + winetricks
-- [ ] DXVK/VKD3D; lanzador `.exe` y asociaciones
-- [ ] **LNX CMD** (`lnx-cmd`, scripts `.bat`, `winget` → Store)
-- [ ] Proveedor "Microsoft Store" experimental (Win32/MSIX gratuitas)
-- [ ] Etiquetas de compatibilidad en LNX Store
+- [x] Wine 11.23 + wine-mono/gecko + winetricks + msitools en el ISO
+- [x] **LNX CMD** (`lnx-cmd`): comandos cmd.exe, variables `%VAR%`, scripts `.bat`, `winget` → Store
+- [x] **LNX MS Store (experimental)**: instala `.msix/.appx/.msi` locales en prefijo Wine
+- [x] Verificado en live: `lnx-cmd`, `wine --version`, `winetricks`, `lnx-msstore --help`
+- [ ] Prueba de un `.exe` real con GUI (pendiente de imagen de prueba/instalación)
+- [ ] Integración del proveedor MS Store en LNX Store (Fase 5)
 
 **Criterio de salida:** `.exe` típicos funcionan; CMD ejecuta scripts; MS Store marca qué funciona.
+*(Stack validado; falta prueba de ejecución gráfica de un .exe.)*
 
 ## Fase 5 — Suite LNX y repo propio
 
