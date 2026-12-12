@@ -26,6 +26,7 @@ fi
 echo "==> Añadiendo paquetes"
 cat "$REPO/iso/lnx-os/packages.extra" >> "$PROFILE/packages.x86_64"
 cat "$REPO/iso/lnx-os/packages.phase3" >> "$PROFILE/packages.x86_64"
+cat "$REPO/iso/lnx-os/packages.ui" >> "$PROFILE/packages.x86_64"
 
 echo "==> Repo local AUR"
 LOCALREPO=/home/lnx/repo
@@ -71,7 +72,10 @@ chmod 644 "$PROFILE/airootfs/etc/sysusers.d/10-lnx.conf" "$PROFILE/airootfs/etc/
 chmod 644 "$PROFILE/airootfs/etc/gdm/custom.conf"
 chmod 644 "$PROFILE/airootfs/usr/share/backgrounds/lnx/lnx-wallpaper.svg"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-android-setup"
+chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-look"
+chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-look-gui"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-android-setup.desktop"
+chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-look.desktop"
 chmod 644 "$PROFILE/airootfs/etc/modules-load.d/waydroid.conf"
 
 echo "==> Compilando base dconf del sistema"

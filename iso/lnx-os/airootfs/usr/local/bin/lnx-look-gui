@@ -1,0 +1,13 @@
+#!/bin/bash
+# Selector gráfico de estilo de escritorio LNX Look
+set -euo pipefail
+if ! command -v zenity >/dev/null 2>&1; then
+    exec lnx-look windows
+fi
+choice=$(zenity --list --title="LNX Look" \
+    --text="Elige el estilo del escritorio:" \
+    --column="Estilo" --hide-header \
+    windows macos 2>/dev/null | head -n1)
+if [ -n "${choice:-}" ]; then
+    exec lnx-look "$choice"
+fi

@@ -1,6 +1,13 @@
 [org/gnome/desktop/wm/preferences]
 button-layout='appmenu:minimize,maximize,close'
 
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+gtk-theme='Adwaita-dark'
+icon-theme='Papirus-Dark'
+cursor-theme='Adwaita'
+font-name='Cantarell 11'
+
 [org/gnome/desktop/background]
 picture-uri='file:///usr/share/backgrounds/lnx/lnx-wallpaper.svg'
 picture-uri-dark='file:///usr/share/backgrounds/lnx/lnx-wallpaper.svg'
@@ -9,7 +16,23 @@ color-shading-type='solid'
 
 [org/gnome/shell]
 favorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop', 'steam.desktop', 'net.lutris.Lutris.desktop']
-enabled-extensions=['gsconnect@andyholmes.github.io']
+enabled-extensions=['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', 'appindicatorsupport@rgcjonas.gmail.com', 'ding@rastersoft.com', 'blur-my-shell@aunetx', 'gsconnect@andyholmes.github.io']
+
+[org/gnome/shell/extensions/dash-to-panel]
+panel-position='BOTTOM'
+panel-size=48
+stockgs-keep-top-panel=false
+show-activities-button=false
+show-favorites=true
+show-running-apps=true
+
+[org/gnome/shell/extensions/arcmenu]
+menu-layout='windows'
+
+[org/gnome/shell/extensions/ding]
+show-home=true
+show-trash=true
+icon-size='standard'
 
 [org/gnome/settings-daemon/plugins/media-keys]
 custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom2/']

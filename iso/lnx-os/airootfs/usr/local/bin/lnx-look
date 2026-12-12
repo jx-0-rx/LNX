@@ -1,0 +1,51 @@
+#!/bin/bash
+# LNX Look: cambia entre la experiencia Windows y macOS en GNOME.
+set -euo pipefail
+
+MODE="${1:-status}"
+STATE="$HOME/.config/lnx/look"
+
+windows_mode() {
+    gsettings set org.gnome.shell enabled-extensions "['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', 'appindicatorsupport@rgcjonas.gmail.com', 'ding@rastersoft.com', 'blur-my-shell@aunetx', 'gsconnect@andyholmes.github.io']"
+    gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close'
+    gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
+    gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark'
+    gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark'
+    gsettings set org.gnome.shell.extensions.dash-to-panel panel-position 'BOTTOM'
+    gsettings set org.gnome.shell.extensions.dash-to-panel panel-size 48
+    gsettings set org.gnome.shell.extensions.dash-to-panel stockgs-keep-top-panel false
+    gsettings set org.gnome.shell.extensions.dash-to-panel show-activities-button false
+    gsettings set org.gnome.shell.extensions.arcmenu menu-layout 'windows'
+    gsettings set org.gnome.shell.extensions.ding show-home true
+    gsettings set org.gnome.shell.extensions.ding show-trash true
+    mkdir -p "$(dirname "$STATE")"
+    echo windows > "$STATE"
+    notify-send "LNX Look" "Estilo Windows activado" 2>/dev/null || true
+}
+
+macos_mode() {
+    gsettings set org.gnome.shell enabled-extensions "['dash-to-dock@micxgx.gmail.com', 'unite@hardpixel.eu', 'appindicatorsupport@rgcjonas.gmail.com', 'blur-my-shell@aunetx', 'gsconnect@andyholmes.github.io']"
+    gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:'
+    gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
+    gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark'
+    gsettings set org.gnome.desktop.interface icon-theme 'Papirus-Dark'
+    gsettings set org.gnome.shell.extensions.dash-to-dock dock-position 'BOTTOM'
+    gsettings set org.gnome.shell.extensions.dash-to-dock autohide true
+    gsettings set org.gnome.shell.extensions.dash-to-dock extend-height false
+    gsettings set org.gnome.shell.extensions.dash-to-dock dock-fixed false
+    gsettings set org.gnome.shell.extensions.dash-to-dock dash-max-icon-size 48
+    gsettings set org.gnome.shell.extensions.dash-to-dock show-trash true
+    gsettings set org.gnome.shell.extensions.dash-to-dock show-mounts false
+    gsettings set org.gnome.shell.extensions.unite window-buttons-placement 'left'
+    gsettings set org.gnome.shell.extensions.unite show-window-buttons 'always' 2>/dev/null || true
+    mkdir -p "$(dirname "$STATE")"
+    echo macos > "$STATE"
+    notify-send "LNX Look" "Estilo macOS activado" 2>/dev/null || true
+}
+
+case "$MODE" in
+    windows) windows_mode ;;
+    macos)   macos_mode ;;
+    status)  cat "$STATE" 2>/dev/null || echo "windows" ;;
+    *) echo "Uso: lnx-look [windows|macos|status]"; exit 1 ;;
+esac
