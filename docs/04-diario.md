@@ -37,6 +37,16 @@
 - Bootstrap oficial de Arch `2026.12.01` descargado y verificado por SHA256.
 - Importado como distro WSL **`LNX-Arch`**; mirrorlist configurado, keyring inicializado, `base`, `base-devel` y **`archiso 92-1`** instalados; usuario `lnx` con sudo.
 - Lanzada una **ISO releng de prueba** con `mkarchiso` para validar la cadena completa en WSL.
+
+## 2026-12-12 — ISO releng validada
+
+- ISO `archlinux-2026.12.12-x86_64.iso` construida en **~8 minutos** (pacstrap, SquashFS, xorriso).
+- Primer intento con ventana GTK falló (memoria insuficiente / cierre de ventana); validación posterior **headless con QMP + capturas**.
+- Capturas confirman: menú de arranque Arch → kernel/archiso hooks → systemd (red, journal, machine-id, target de arranque).
+- Espacio: limpiados 5.6 GB de temporales; `C:` ~16 GB libres. Workspace de `mkarchiso` eliminado.
+- **Fase 0 completada.**
+
+**Siguiente:** perfil `lnx-os` con GNOME, GDM, drivers, branding, botones clásicos y LNX Keys.
 - Documentación, README y ADR actualizados al pivote. LNX Forge queda para después de la Fase 6.
 
 **Siguiente:** validar la ISO en QEMU y crear el perfil `lnx-os` con GNOME, branding y UX.

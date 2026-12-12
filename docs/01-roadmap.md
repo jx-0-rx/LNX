@@ -10,8 +10,8 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 - [x] Distro WSL `LNX-Arch` importada y configurada
 - [x] pacman, keyring, mirrors, base-devel
 - [x] `archiso 92-1`, usuario `lnx` con sudo
-- [ ] ISO releng de prueba validada en QEMU
-- **Criterio de salida:** `mkarchiso` genera una ISO arrancable.
+- [x] ISO releng de prueba validada en QEMU (menú, kernel y systemd)
+- **Criterio de salida:** `mkarchiso` genera una ISO arrancable. ✅
 
 ## Fase 1 — Base LNX: GNOME, drivers, branding y UX
 
