@@ -15,14 +15,16 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 
 ## Fase 1 — Base LNX: GNOME, drivers, branding y UX
 
-- [ ] Perfil archiso `lnx-os` con paquetes base:
+- [x] Perfil archiso `lnx-os` con paquetes base:
       `linux`, `linux-firmware`, `networkmanager`, `pipewire`, `wireplumber`,
       `gnome`, `gdm`, `mesa`, `vulkan-radeon`, `bluez`, `cups`, `fwupd`
-- [ ] Branding: nombre, `os-release`, wallpapers, Plymouth, GDM, Calamares
+- [x] Branding básico: `os-release`, hostname, issue, GDM y mensaje de bienvenida
+- [ ] Branding final: logo, wallpapers, Plymouth, tema GDM
 - [ ] **Botones clásicos** minimizar/maximizar/cerrar (perfil dconf)
 - [ ] **LNX Keys**: preset de atajos Windows + selector en Ajustes
-- [ ] Soporte AMD/Intel/NVIDIA y firmware
-- [ ] ISO booteable e instalable en QEMU
+- [x] Soporte AMD/Intel (Mesa + Vulkan + firmware); NVIDIA propietario pendiente
+- [x] ISO booteable en QEMU (GDM + GNOME funcionando)
+- [ ] Instalador Calamares (Fase 6)
 
 **Criterio de salida:** escritorio GNOME con atajos y botones familiares, instalable desde la ISO.
 

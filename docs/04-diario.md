@@ -47,6 +47,15 @@
 - **Fase 0 completada.**
 
 **Siguiente:** perfil `lnx-os` con GNOME, GDM, drivers, branding, botones clásicos y LNX Keys.
+
+## 2026-12-12 — Fase 1: GNOME arranca
+
+- ISO `lnx-os-0.1-x86_64.iso` (1.95 GB) con GNOME, GDM, NetworkManager, PipeWire, Mesa/Vulkan y firmware.
+- Primer arranque en QEMU headless: branding «Welcome to LNX OS 0.1 (Arch base)», GDM con **autologin de `lnx`**, GNOME Shell, dock y tour.
+- Captura guardada en `docs/screenshots/fase1-gnome.png`.
+- Pendiente de Fase 1: botones clásicos (dconf), LNX Keys, branding final (logo/wallpapers/Plymouth); Calamares queda para Fase 6.
+
+**Siguiente:** botones + LNX Keys y después Fase 2 (gaming).
 - Documentación, README y ADR actualizados al pivote. LNX Forge queda para después de la Fase 6.
 
 **Siguiente:** validar la ISO en QEMU y crear el perfil `lnx-os` con GNOME, branding y UX.
