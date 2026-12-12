@@ -2,26 +2,30 @@
 
 ## Qué es
 
-Una distribución Linux **construida desde cero** (no un remaster), pensada para ser el sistema principal de un usuario entusiasta: escritorio moderno, juegos, móvil Android integrado y compatibilidad con software de Windows.
+Una distribución Linux **basada en Arch Linux** que ofrece una experiencia integrada de escritorio: GNOME, gaming, Android con Play Store, aplicaciones Windows y una suite propia de gestión y tiendas.
+
+No recompilamos el mundo: **construimos la integración**. La base (kernel, drivers, GNOME, paquetes) viene de Arch y su ecosistema; nuestro valor está en los defaults, la suite LNX, la tienda unificada y la experiencia de usuario.
 
 ## Objetivos
 
-1. **Uso diario real** — navegador, correo, multimedia, ofimática básica, terminal.
-2. **Gaming** — Steam/Proton, juegos nativos Vulkan, mandos.
-3. **Android integrado** — control del teléfono desde el escritorio, notificaciones, archivos, apps Android en ventana.
-4. **Aplicaciones Windows** — ejecutar `.exe` (Wine/Proton) sin máquina virtual.
-5. **Aprendizaje** — cada componente entendido y compilado, no "caja negra".
+1. **Uso diario real** — navegador, correo, multimedia, ofimática, terminal.
+2. **Gaming** — Steam/Proton, juegos nativos Vulkan y mandos, listo de fábrica.
+3. **Android integrado** — móvil físico (scrcpy/GSConnect) y apps Android con Play Store (Waydroid).
+4. **Aplicaciones Windows** — `.exe` con Wine/Proton y un LNX CMD compatible.
+5. **Tienda unificada** — pacman, AUR, Flathub, Steam, Android y MS Store experimental en un solo lugar.
+6. **Migración sencilla** — LNX Migrate desde Windows, 100 % local.
 
 ## No objetivos (por ahora)
 
-- Soporte empresarial, flotas o servidores.
-- Multi-arquitectura (ARM, RISC-V).
-- Instalador gráfico pulido antes de tener un sistema estable.
-- Reproducir todo el catálogo de Steam al 100 % desde el día uno.
+- Ser una distro oficial de Arch ni implicar su respaldo.
+- Reemplazar pacman o inventar un formato de paquete nuevo (ADR-020).
+- Soportar ARM/RISC-V en el corto plazo.
+- Garantizar apps UWP de Microsoft Store ni juegos con anticheat de kernel.
 
 ## Principios
 
-- **Del libro, no de la improvisación:** LFS y BLFS marcan el orden; las desviaciones se documentan como ADR.
-- **Medir antes de presumir:** cada fase termina con una prueba verificable (arranque, escritorio, juego, móvil, .exe).
-- **Reproducible:** scripts en `scripts/`, versiones fijadas, diario de cambios.
-- **Espacio y tiempo son finitos:** 46 GB libres y una sola máquina; reciclar fuentes y artefactos.
+- **Arch como base, LNX como experiencia.**
+- **Capas transparentes:** nativo > Flatpak > Wine > Android; cada app muestra su origen y limitaciones.
+- **Legalidad:** GApps y Microsoft Store se obtienen bajo demanda del usuario, no se redistribuyen.
+- **Reproducible:** repo propio firmado, ISO generada con archiso y scripts versionados.
+- **Medir antes de presumir:** cada fase termina con una prueba verificable.

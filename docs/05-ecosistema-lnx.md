@@ -2,6 +2,8 @@
 
 Este documento define las funciones pedidas para LNX OS más allá del sistema base: soporte amplio de hardware, apps de fábrica, Play Store, compatibilidad Windows, y la suite de aplicaciones propias (LNX Shell, LNX CMD, LNX Store, LNX Migrate, LNX Keys).
 
+> **Actualización tras el pivote (ADR-019/020):** la base es **Arch Linux**. Donde este documento diga LFS/BLFS, léase: paquetes oficiales Arch + multilib; el gestor es **pacman** (repo propio `lnx`), no `lnxpkg`; drivers vía kernel Arch + `linux-firmware` + Mesa; Android vía Waydroid/AUR; instalación vía **archiso + Calamares**. El plan de suite, UX y fases se mantiene.
+
 ## 1. Principios
 
 1. **Integración, no Frankenstein:** todas las piezas comparten una misma CLI (`lnx`), un daemon (`lnxd`) y una tienda (`lnx-store`).

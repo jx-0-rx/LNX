@@ -2,6 +2,8 @@
 
 Registro de decisiones importantes. Formato: contexto → decisión → consecuencias.
 
+> **Vigencia (2026-12-12):** el proyecto pivó de LFS a **Arch Linux** (ADR-019). Los ADR-001, 002, 003, 005, 009 y 014 describen la etapa LFS y quedan **superseded**; se conservan como historial. ADR-006 (Steam) se resuelve con Steam nativo de Arch (multilib).
+
 ---
 
 ## ADR-001 — Base LFS en lugar de remasterizar una distro
@@ -223,3 +225,40 @@ Se decidirá con evidencia cuando la Fase 2 esté estable.
 - BLFS se puede paralelizar; la caché y los binarios habilitan iteraciones rápidas e ISO reproducibles.
 - Hay que mantener recetas y garantizar determinismo/firmas.
 - No sustituye la ley de la compilación: "todo en <1 minuto" solo es posible con binarios/seed.
+
+---
+
+## ADR-019 — Pivote de LFS a Arch Linux
+
+**Fecha:** 2026-12-12
+
+**Contexto:** La base LFS (capítulos 5–7 completados) exigía semanas o meses para llegar a GNOME, gaming, Waydroid y Wine. El objetivo del producto es una distro usable con esas integraciones, no demostrar que podemos compilar cada paquete.
+
+**Decisión:** Construir LNX OS sobre **Arch Linux** (paquetes oficiales, multilib, AUR y Flathub) usando `archiso` + Calamares. El trabajo LFS se archiva en la etiqueta git `lfs-archive` y no continúa. La identidad LNX OS se mantiene: branding, defaults, suite y tienda propios; no se implica respaldo oficial de Arch.
+
+**Consecuencias:**
+- Tiempo a producto usable: semanas, no meses.
+- Se heredan kernel, drivers, firmware, firmas y actualizaciones de Arch.
+- Rolling release exige snapshots y canal beta; AUR exige builds en sandbox y advertencias.
+- LNX Forge se reorienta a construir paquetes propios e ISOs (después de la Fase 6).
+
+---
+
+## ADR-020 — Paquetes y tiendas: pacman + repo `lnx` + AUR + Flathub
+
+**Fecha:** 2026-12-12
+
+**Contexto:** Con Arch no hace falta un gestor de paquetes propio; se necesita una Store que unifique fuentes y un repo firmado para nuestros paquetes.
+
+**Decisión:**
+- **pacman** (oficial + multilib) es el gestor del sistema.
+- Repo propio **`lnx`** firmado con clave pacman para `lnx-meta`, `lnx-branding` y `lnx-suite`.
+- **AUR** como proveedor de LNX Store, con builds en sandbox (`devtools`/`aurutils`), auditoría básica y advertencias.
+- **Flathub** para apps de escritorio; **Steam** para juegos; **Waydroid** para Android; **MS Store** experimental vía Wine/MSIX.
+- `lnxpkg` y el gestor propio de ADR-014 quedan descartados; la Store es un frontend/daemon sobre proveedores.
+
+**Consecuencias:**
+- Menos mantenimiento y actualizaciones reales desde el día uno.
+- Dependemos de la infraestructura y las firmas de Arch para la base.
+- La seguridad de AUR es responsabilidad del usuario; la Store debe aislar y avisar.
+- El repo `lnx` debe firmarse y documentarse para instalaciones reproducibles.

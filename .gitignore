@@ -2,8 +2,9 @@
 .sysinfo/
 downloads/
 build/
+arch/
 docs/entorno/
-docs/lfs/book/
+docs/lfs/
 
 # Imágenes y artefactos
 *.img

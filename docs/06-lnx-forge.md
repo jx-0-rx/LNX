@@ -2,6 +2,8 @@
 
 Motor de builds declarativo para LNX OS: recetas en código, grafo de dependencias, caché, paralelismo, sandbox y empaquetado `.lnx`. Sustituye la ejecución manual de capítulos por una herramienta reproducible.
 
+> **Estado:** diseño aprobado pero **aparcado hasta después de la Fase 6**. Con Arch, Forge se centrará en construir nuestros paquetes (`lnx-*`) e ISOs de forma reproducible, no en recompilar el sistema base.
+
 ## 1. Qué es y qué no es
 
 **Es:**

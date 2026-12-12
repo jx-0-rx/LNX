@@ -24,7 +24,22 @@
 - Capítulo 6 lanzado; limpia los árboles del capítulo 5 al arrancar para recuperar espacio.
 - Añadido al plan **LNX Forge** (ADR-018): motor de builds con recetas, DAG, caché y `.lnx`.
 
+**Prioridad fijada:** terminar la base LFS (capítulos 6–10) y las Fases 1–6 del ecosistema. LNX Forge se implementa después de la Fase 6.
+
 **Siguiente:** completar capítulo 6, compactar el vhdx y encadenar capítulo 7.
+
+---
+
+## 2026-12-12 — Pivote a Arch Linux
+
+- Decisión (ADR-019): base **Arch Linux + AUR + Flathub**; LFS se archiva (etiqueta `lfs-archive`) y se borra la imagen de 25 GB.
+- La distro Ubuntu-24.04 de WSL **se conserva**: contiene proyectos del usuario (`xtron`, `xtron-arm64`, `libnx-src`, toolchains) y no se toca.
+- Bootstrap oficial de Arch `2026.12.01` descargado y verificado por SHA256.
+- Importado como distro WSL **`LNX-Arch`**; mirrorlist configurado, keyring inicializado, `base`, `base-devel` y **`archiso 92-1`** instalados; usuario `lnx` con sudo.
+- Lanzada una **ISO releng de prueba** con `mkarchiso` para validar la cadena completa en WSL.
+- Documentación, README y ADR actualizados al pivote. LNX Forge queda para después de la Fase 6.
+
+**Siguiente:** validar la ISO en QEMU y crear el perfil `lnx-os` con GNOME, branding y UX.
 
 ### Añadido al plan (mismo día)
 

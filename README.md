@@ -1,58 +1,52 @@
 # LNX OS
 
-Distro Linux construida **desde cero** con [Linux From Scratch](https://www.linuxfromscratch.org/lfs/) (LFS 13.1-systemd) y [Beyond Linux From Scratch](https://www.linuxfromscratch.org/blfs/) (BLFS 13.1).
+Distro Linux **basada en Arch Linux** con GNOME, pensada para uso diario, gaming, integración directa con Android (Play Store) y aplicaciones Windows (`.exe`), con un ecosistema de herramientas propio.
 
-**Objetivo:** un sistema de uso diario con GNOME, soporte amplio de hardware, orientado también a gaming, con integración directa con Android (Play Store incluido) y capacidad de ejecutar aplicaciones Windows (`.exe`).
-
-**Ecosistema propio:** LNX Shell (gestión total), LNX CMD (compatibilidad `cmd.exe`), LNX Store (tiendas unificadas), LNX Migrate (migración desde Windows), LNX Keys (atajos familiares) y LNX Forge (sistema de compilación propio). Ver [docs/05-ecosistema-lnx.md](docs/05-ecosistema-lnx.md) y [docs/06-lnx-forge.md](docs/06-lnx-forge.md).
-
-## Estado
-
-- [x] **Fase 0** — Preparación del entorno
-- [ ] **Fase 1** — Sistema base LFS (booteable en QEMU)
-- [ ] **Fase 2** — BLFS + GNOME + drivers + botones clásicos + LNX Keys
-- [ ] **Fase 3** — Gaming de fábrica (Steam, Heroic, Lutris, Proton)
-- [ ] **Fase 4** — Android nativo + Play Store (Waydroid, scrcpy, GSConnect)
-- [ ] **Fase 5** — Windows (Wine, LNX CMD, MS Store experimental)
-- [ ] **Fase 6** — Suite LNX (Shell, Store, Migrate) + ISO e instalador
-- [ ] **Fase 7** — Madurez y matriz de hardware
+> Antes el proyecto se construía desde cero con LFS; el 2026-12-12 se pivotó a Arch (ADR-019). El trabajo LFS queda archivado en la etiqueta git `lfs-archive`.
 
 ## Base técnica
 
 | Componente | Elección |
 |---|---|
-| Base | LFS 13.1-systemd (publicado 2026-09) |
-| Escritorio | GNOME (vía BLFS 13.1) |
-| Initsystem | systemd |
-| Gráficos | Wayland + Mesa/RADV (AMD Radeon 860M) |
-| Gaming | Steam/Proton, DXVK, VKD3D |
-| Android | adb/scrcpy, GSConnect, Waydroid |
-| Windows | Wine + Proton |
+| Base | Arch Linux (rolling) + multilib |
+| Paquetes | pacman + repo propio `lnx` firmado |
+| Apps extra | AUR (builds en sandbox) + Flathub |
+| Escritorio | GNOME + GDM (Wayland) |
+| Gráficos | Mesa/RADV, Vulkan, VA-API |
+| Gaming | Steam, Proton, Heroic, Lutris, Bottles |
+| Android | Waydroid + Play Store bajo demanda |
+| Windows | Wine/Proton + LNX CMD |
+| ISO | archiso + Calamares |
+
+## Ecosistema propio
+
+LNX Shell (gestión) · LNX CMD (compatibilidad `cmd.exe`) · LNX Store (tiendas unificadas) · LNX Migrate (migración desde Windows) · LNX Keys (atajos familiares) · botones clásicos · LNX Forge (después de la Fase 6).
+
+## Estado
+
+- [x] **Fase 0** — Entorno Arch y archiso operativos
+- [ ] **Fase 1** — Base + GNOME + drivers + branding + ISO instalable
+- [ ] **Fase 2** — Gaming de fábrica
+- [ ] **Fase 3** — Android + Play Store
+- [ ] **Fase 4** — Windows + LNX CMD
+- [ ] **Fase 5** — LNX Suite (Store, Shell, Migrate) + repo propio
+- [ ] **Fase 6** — Producto 0.1
 
 ## Estructura
 
 ```
-docs/           Documentación del proyecto (visión, hoja de ruta, decisiones, diario)
-scripts/        Automatización del build
-docs/lfs/       Libro LFS y listas oficiales de paquetes
-downloads/      Fuentes descargadas (temporal)
-build/          Artefactos de compilación (imágenes, ISOs)
+docs/       Documentación y ADR
+scripts/    Automatización (setup de Arch, build de ISO)
+arch/       Bootstrap y artefactos de Arch (ignorado en git)
+build/      Logs de build (ignorado)
 ```
-
-## Entorno de compilación
-
-- Windows 11 + **WSL2 con Ubuntu 24.04** como host de compilación
-- Imagen ext4 dedicada montada en `/mnt/lfs` (aísla el build y permite snapshots)
-- **QEMU** para probar los arranques sin tocar el hardware real
-
-Detalles en [docs/03-entorno.md](docs/03-entorno.md).
 
 ## Documentación
 
 - [Visión](docs/00-vision.md)
 - [Hoja de ruta](docs/01-roadmap.md)
-- [Decisiones técnicas (ADR)](docs/02-decisiones.md)
+- [Decisiones (ADR)](docs/02-decisiones.md)
 - [Entorno](docs/03-entorno.md)
-- [Diario de construcción](docs/04-diario.md)
+- [Diario](docs/04-diario.md)
 - [Ecosistema LNX](docs/05-ecosistema-lnx.md)
-- [LNX Forge (sistema de compilación)](docs/06-lnx-forge.md)
+- [LNX Forge](docs/06-lnx-forge.md)
