@@ -1,8 +1,13 @@
 param(
     [string]$Command = "",
+    [string]$CommandFile = "",
     [int]$Port = 5555,
     [int]$WaitSeconds = 4
 )
+
+if ($CommandFile -ne "") {
+    $Command = (Get-Content $CommandFile -Raw).TrimEnd("`r", "`n")
+}
 
 $client = New-Object System.Net.Sockets.TcpClient('127.0.0.1', $Port)
 $stream = $client.GetStream()
