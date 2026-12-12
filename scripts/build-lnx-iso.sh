@@ -25,6 +25,18 @@ fi
 
 echo "==> Añadiendo paquetes"
 cat "$REPO/iso/lnx-os/packages.extra" >> "$PROFILE/packages.x86_64"
+cat "$REPO/iso/lnx-os/packages.phase3" >> "$PROFILE/packages.x86_64"
+
+echo "==> Repo local AUR"
+LOCALREPO=/home/lnx/repo
+if ls "$LOCALREPO"/*.pkg.tar.zst >/dev/null 2>&1; then
+    if ! grep -q '^\[lnx-local\]' "$PROFILE/pacman.conf"; then
+        printf '\n[lnx-local]\nSigLevel = Optional TrustAll\nServer = http://127.0.0.1:8765\n' >> "$PROFILE/pacman.conf"
+    fi
+    (cd "$LOCALREPO" && python3 -m http.server 8765 >/tmp/lnx-repo.log 2>&1 &)
+    sleep 1
+    echo "==> Repo local en http://127.0.0.1:8765"
+fi
 
 echo "==> Configurando profiledef.sh"
 sed -i 's/^iso_name=.*/iso_name="lnx-os"/'           "$PROFILE/profiledef.sh"
@@ -46,6 +58,7 @@ ln -sf /usr/lib/systemd/system/NetworkManager.service "$WANTS/NetworkManager.ser
 ln -sf /usr/lib/systemd/system/bluetooth.service      "$WANTS/bluetooth.service"
 ln -sf /usr/lib/systemd/system/systemd-timesyncd.service "$WANTS/systemd-timesyncd.service"
 ln -sf /usr/lib/systemd/system/serial-getty@.service  "$WANTS/serial-getty@ttyS0.service"
+ln -sf /usr/lib/systemd/system/waydroid-container.service "$WANTS/waydroid-container.service"
 
 echo "==> Enmascarando gnome-initial-setup"
 mkdir -p "$PROFILE/airootfs/etc/systemd/user"
@@ -57,6 +70,9 @@ chmod 644 "$PROFILE/airootfs/etc/os-release" "$PROFILE/airootfs/etc/issue" "$PRO
 chmod 644 "$PROFILE/airootfs/etc/sysusers.d/10-lnx.conf" "$PROFILE/airootfs/etc/tmpfiles.d/10-lnx.conf"
 chmod 644 "$PROFILE/airootfs/etc/gdm/custom.conf"
 chmod 644 "$PROFILE/airootfs/usr/share/backgrounds/lnx/lnx-wallpaper.svg"
+chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-android-setup"
+chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-android-setup.desktop"
+chmod 644 "$PROFILE/airootfs/etc/modules-load.d/waydroid.conf"
 
 echo "==> Compilando base dconf del sistema"
 pacman -S --needed --noconfirm dconf >/dev/null
@@ -73,6 +89,7 @@ cp -v "$OUT"/lnx-os-*.iso "$REPO/build/iso/"
 sha256sum "$OUT"/lnx-os-*.iso | tee "$REPO/build/iso/lnx-os.sha256"
 
 echo "==> Limpieza"
+pkill -f "python3 -m http.server 8765" 2>/dev/null || true
 rm -rf "$WORK"
 ls -lh "$OUT"
 echo "LNX ISO OK"

@@ -1,0 +1,49 @@
+#!/bin/bash
+# LNX Android: asistente de configuración de Waydroid y Play Store (bajo demanda)
+set -euo pipefail
+
+msg() { zenity --info --title="LNX Android" --text="$1" 2>/dev/null || echo "$1"; }
+err() { zenity --error --title="LNX Android" --text="$1" 2>/dev/null || echo "ERROR: $1"; }
+
+if ! command -v waydroid >/dev/null 2>&1; then
+    err "Waydroid no está instalado en este sistema."
+    exit 1
+fi
+
+if ! ping -c1 -W3 1.1.1.1 >/dev/null 2>&1 && ! getent hosts sourceforge.net >/dev/null 2>&1; then
+    err "Necesitas conexión a Internet para descargar la imagen de Android."
+    exit 1
+fi
+
+TS=$(date +%Y%m%d-%H%M%S)
+LOG="/tmp/lnx-android-$TS.log"
+
+msg "LNX Android va a preparar Waydroid.\n\nEn modo live, los datos de Android se guardan en RAM y se pierden al apagar. Instala LNX OS para conservarlos.\n\nEl registro se guardará en:\n$LOG"
+
+gapps=false
+if zenity --question --title="LNX Android" \
+    --text="¿Instalar Android con Google Play (GApps)?\n\nSe descargará la imagen oficial de Waydroid (~1,2 GB).\nAl continuar aceptas los términos de Google." \
+    --ok-label="Con Play Store" --cancel-label="Android básico" 2>/dev/null; then
+    gapps=true
+fi
+
+sudo modprobe binder_linux 2>/dev/null || true
+
+if $gapps; then
+    ( sudo waydroid init -s GAPPS -f 2>&1 | tee "$LOG" ) | \
+        zenity --progress --pulsate --auto-close --no-cancel \
+               --title="LNX Android" --text="Descargando Android con Google Play..." 2>/dev/null || true
+else
+    ( sudo waydroid init -f 2>&1 | tee "$LOG" ) | \
+        zenity --progress --pulsate --auto-close --no-cancel \
+               --title="LNX Android" --text="Descargando Android..." 2>/dev/null || true
+fi
+
+if ! grep -q "Initialization is complete" "$LOG" 2>/dev/null && ! sudo test -f /var/lib/waydroid/waydroid.cfg; then
+    err "La inicialización de Android no terminó correctamente.\nRevisa el log: $LOG"
+    exit 1
+fi
+
+sudo systemctl enable --now waydroid-container.service 2>/dev/null || true
+
+msg "Android está listo.\n\nAbre «Waydroid» en el menú de aplicaciones. Si instalaste GApps, Play Store aparecerá dentro de Android.\n\nLog: $LOG"
