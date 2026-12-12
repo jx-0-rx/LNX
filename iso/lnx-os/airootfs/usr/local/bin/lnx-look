@@ -6,7 +6,7 @@ MODE="${1:-status}"
 STATE="$HOME/.config/lnx/look"
 
 windows_mode() {
-    gsettings set org.gnome.shell enabled-extensions "['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', 'appindicatorsupport@rgcjonas.gmail.com', 'ding@rastersoft.com', 'blur-my-shell@aunetx', 'gsconnect@andyholmes.github.io']"
+    gsettings set org.gnome.shell enabled-extensions "['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', 'appindicatorsupport@rgcjonas.gmail.com', 'ding@rastersoft.com', 'gsconnect@andyholmes.github.io']"
     gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close'
     gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
     gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark'
@@ -24,7 +24,7 @@ windows_mode() {
 }
 
 macos_mode() {
-    gsettings set org.gnome.shell enabled-extensions "['dash-to-dock@micxgx.gmail.com', 'unite@hardpixel.eu', 'appindicatorsupport@rgcjonas.gmail.com', 'blur-my-shell@aunetx', 'gsconnect@andyholmes.github.io']"
+    gsettings set org.gnome.shell enabled-extensions "['dash-to-dock@micxgx.gmail.com', 'unite@hardpixel.eu', 'appindicatorsupport@rgcjonas.gmail.com', 'gsconnect@andyholmes.github.io']"
     gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:'
     gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'
     gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark'

@@ -68,6 +68,17 @@
 - Pendiente: Heroic/Bottles/ProtonUp-Qt vía Store (Fase 5) y prueba de juegos en hardware real.
 
 **Siguiente:** Fase 3 (Waydroid + Play Store).
+
+## 2026-12-12 — UI Windows/macOS validada
+
+- **Windows** (por defecto): Dash-to-Panel + ArcMenu + AppIndicator + DING + GSConnect. Barra inferior, menú inicio, iconos de escritorio y bandeja funcionando.
+- **macOS**: Dash-to-Dock + Unite + AppIndicator + GSConnect. Barra superior, dock inferior y botones a la izquierda funcionando.
+- **Blur my Shell descartado**: con GNOME 51 y llvmpipe la sesión de usuario no arranca (GDM vuelve al greeter).
+- Ajustes para la siguiente build: sin Blur en defaults; Tour y GNOME Software ocultos; servicio Flathub; `getty@tty1` enmascarado para que GDM use tty1.
+- Capturas: `docs/screenshots/lnx-look-windows.png` y `lnx-look-macos.png`.
+- **Pendiente Fase 3:** `binder_linux-dkms` 7.1 falla al compilar contra kernel 7.3.8. Se probará `binder_linux-dkms-git` (AUR) antes de reconstruir.
+
+**Siguiente:** arreglar binder, reconstruir ISO con UI estable y validar Waydroid/Play Store.
 - Documentación, README y ADR actualizados al pivote. LNX Forge queda para después de la Fase 6.
 
 **Siguiente:** validar la ISO en QEMU y crear el perfil `lnx-os` con GNOME, branding y UX.

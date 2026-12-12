@@ -22,6 +22,9 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 - [ ] Branding final: logo, wallpapers, Plymouth, tema GDM
 - [x] **Botones clásicos** minimizar/maximizar/cerrar (verificado en Nautilus)
 - [x] **LNX Keys (base)**: `Win+E`, `Win+R`, `Ctrl+Shift+Esc` configurados
+- [x] **LNX Look**: presets Windows y macOS validados en QEMU (capturas)
+- [x] Tour/Software ocultos; servicio Flathub; getty@tty1 liberado para GDM
+- [ ] Rebuild del ISO con los defaults estables (sin Blur)
 - [x] Soporte AMD/Intel (Mesa + Vulkan + firmware); NVIDIA propietario pendiente
 - [x] ISO booteable en QEMU (GDM + GNOME funcionando)
 - [ ] Instalador Calamares (Fase 6)
@@ -40,11 +43,11 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 
 ## Fase 3 — Android nativo y Play Store
 
-- [ ] `adb` + `scrcpy` + reglas udev
-- [ ] GSConnect
-- [ ] Waydroid + `binder_linux-dkms` + aceleración GPU
-- [ ] Asistente GApps + Play Store **bajo demanda**
-- [ ] Proveedor "Android" en LNX Store
+- [x] Waydroid, scrcpy, android-tools, android-udev, python-gbinder incluidos en el ISO
+- [x] GSConnect empaquetado (AUR) y activo en LNX Look
+- [x] Asistente `lnx-android-setup` (AOSP o GApps/Play Store bajo demanda)
+- [ ] **binder_linux** compilando para kernel 7.3.8 (bloqueante; probar `binder_linux-dkms-git`)
+- [ ] Play Store probado de extremo a extremo
 
 **Criterio de salida:** app Android en ventana y Play Store operativo tras el asistente.
 

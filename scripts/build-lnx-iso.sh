@@ -18,6 +18,10 @@ cp -a "$RELENG" "$PROFILE"
 echo "==> Aplicando overlay de LNX OS"
 cp -a "$REPO/iso/lnx-os/airootfs/." "$PROFILE/airootfs/"
 
+echo "==> GDM: liberar tty1 (quitar autologin de releng)"
+rm -f "$PROFILE/airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+ln -sf /dev/null "$PROFILE/airootfs/etc/systemd/system/getty@tty1.service"
+
 echo "==> Habilitando multilib en el perfil"
 if ! grep -q '^\[multilib\]' "$PROFILE/pacman.conf"; then
     printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$PROFILE/pacman.conf"
@@ -60,6 +64,7 @@ ln -sf /usr/lib/systemd/system/bluetooth.service      "$WANTS/bluetooth.service"
 ln -sf /usr/lib/systemd/system/systemd-timesyncd.service "$WANTS/systemd-timesyncd.service"
 ln -sf /usr/lib/systemd/system/serial-getty@.service  "$WANTS/serial-getty@ttyS0.service"
 ln -sf /usr/lib/systemd/system/waydroid-container.service "$WANTS/waydroid-container.service"
+ln -sf /etc/systemd/system/lnx-flathub.service          "$WANTS/lnx-flathub.service"
 
 echo "==> Enmascarando gnome-initial-setup"
 mkdir -p "$PROFILE/airootfs/etc/systemd/user"
