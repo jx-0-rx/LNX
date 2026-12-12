@@ -207,3 +207,19 @@ Se decidirá con evidencia cuando la Fase 2 esté estable.
 **Decisión:** Asistente GTK4 + CLI que lee NTFS con `ntfs-3g` desde live o sistema instalado, con categorías, verificación y reporte. Nada sale del equipo.
 
 **Consecuencias:** Migración guiada; hay que manejar perfiles y credenciales con cuidado; NTFS montado en solo lectura durante el live por seguridad.
+
+---
+
+## ADR-018 — LNX Forge como sistema de compilación propio
+
+**Fecha:** 2026-12-12
+
+**Contexto:** El build manual por capítulos es lineal, no reutiliza artefactos y no escala a BLFS (cientos de paquetes). Se quiere compilar "por código directo", reproducible y reanudable.
+
+**Decisión:** Motor propio declarativo (Python + recetas TOML) con DAG, caché content-addressed, sandbox, paralelismo y empaquetado `.lnx`; integrado en `lnxpkg`, LNX Shell y LNX Store. Modo `--seed` opcional para arranques rápidos y hook de distcc para trabajadores remotos.
+
+**Consecuencias:**
+- La primera compilación completa tarda lo mismo que la manual; las reconstrucciones pasan a segundos/minutos.
+- BLFS se puede paralelizar; la caché y los binarios habilitan iteraciones rápidas e ISO reproducibles.
+- Hay que mantener recetas y garantizar determinismo/firmas.
+- No sustituye la ley de la compilación: "todo en <1 minuto" solo es posible con binarios/seed.

@@ -4,7 +4,7 @@ Distro Linux construida **desde cero** con [Linux From Scratch](https://www.linu
 
 **Objetivo:** un sistema de uso diario con GNOME, soporte amplio de hardware, orientado también a gaming, con integración directa con Android (Play Store incluido) y capacidad de ejecutar aplicaciones Windows (`.exe`).
 
-**Ecosistema propio:** LNX Shell (gestión total), LNX CMD (compatibilidad `cmd.exe`), LNX Store (tiendas unificadas), LNX Migrate (migración desde Windows) y LNX Keys (atajos familiares). Ver [docs/05-ecosistema-lnx.md](docs/05-ecosistema-lnx.md).
+**Ecosistema propio:** LNX Shell (gestión total), LNX CMD (compatibilidad `cmd.exe`), LNX Store (tiendas unificadas), LNX Migrate (migración desde Windows), LNX Keys (atajos familiares) y LNX Forge (sistema de compilación propio). Ver [docs/05-ecosistema-lnx.md](docs/05-ecosistema-lnx.md) y [docs/06-lnx-forge.md](docs/06-lnx-forge.md).
 
 ## Estado
 
@@ -55,3 +55,4 @@ Detalles en [docs/03-entorno.md](docs/03-entorno.md).
 - [Entorno](docs/03-entorno.md)
 - [Diario de construcción](docs/04-diario.md)
 - [Ecosistema LNX](docs/05-ecosistema-lnx.md)
+- [LNX Forge (sistema de compilación)](docs/06-lnx-forge.md)

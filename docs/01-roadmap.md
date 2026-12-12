@@ -75,6 +75,7 @@ Estrategia: **LFS** da el sistema base; **BLFS** aporta el stack gráfico (GNOME
 - [ ] **LNX Shell** (`lnx`): CLI completa + dashboard TUI
 - [ ] **LNX Store**: GUI GTK4 + daemon `lnxd` con proveedores
 - [ ] **LNX Migrate**: asistente local desde Windows (live e instalado)
+- [ ] **LNX Forge**: motor propio de builds (recetas, DAG, caché, paralelo, `.lnx`)
 - [ ] Branding: logo, Plymouth, GDM, fondos, sonidos
 - [ ] ISO live + instalador (Calamares o propio)
 
@@ -91,4 +92,4 @@ Estrategia: **LFS** da el sistema base; **BLFS** aporta el stack gráfico (GNOME
 
 ## Trabajo paralelo
 
-LNX CMD, LNX Migrate y el esqueleto de LNX Shell no dependen del sistema base: se pueden prototipar en el host (Ubuntu/WSL) y empaquetar cuando LNX OS esté listo.
+LNX CMD, LNX Migrate, el esqueleto de LNX Shell y el MVP de **LNX Forge** no dependen del sistema base: se pueden prototipar en el host (Ubuntu/WSL) y empaquetar cuando LNX OS esté listo.
