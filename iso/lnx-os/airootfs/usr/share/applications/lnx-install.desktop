@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Instalar LNX OS
-Comment=Instalador guiado (archinstall)
+Comment=Instalador guiado de LNX OS
 Exec=lnx-install
-Icon=system-software-install
+Icon=lnx-install
 Terminal=true
 Categories=System;

@@ -53,6 +53,14 @@ pacman -S --needed --noconfirm \
 echo "==> Instalando lnx-meta (GNOME, gaming, Android, Windows)"
 pacman -S --needed --noconfirm lnx-meta
 
+echo "==> Aplicando branding LNX y arranque"
+/usr/local/bin/lnx-branding-apply --boot
+
+# Quitar el instalador de la distro base del sistema final (no es necesario)
+if pacman -Q archinstall >/dev/null 2>&1; then
+    pacman -Rns --noconfirm archinstall 2>/dev/null || true
+fi
+
 echo "==> Configurando dconf y servicios"
 dconf update 2>/dev/null || true
 systemctl enable gdm NetworkManager bluetooth fstrim.timer lnx-flathub.service 2>/dev/null || true
@@ -62,6 +70,13 @@ systemctl set-default graphical.target 2>/dev/null || true
 PRIMARY_USER=$(awk -F: '$3 >= 1000 && $3 < 65534 {print $1; exit}' /etc/passwd || true)
 if [ -n "${PRIMARY_USER:-}" ]; then
     usermod -aG wheel,video,audio,input,render,rfkill "$PRIMARY_USER" 2>/dev/null || true
+    if [ -f /usr/share/pixmaps/lnx-avatar.png ]; then
+        mkdir -p /var/lib/AccountsService/users
+        AF=/var/lib/AccountsService/users/$PRIMARY_USER
+        [ -f "$AF" ] || printf '[User]\n' > "$AF"
+        sed -i '/^Icon=/d' "$AF"
+        echo 'Icon=/usr/share/pixmaps/lnx-avatar.png' >> "$AF"
+    fi
 fi
 
 # Quitar el repo efímero para no romper futuras actualizaciones
@@ -78,5 +93,7 @@ test -x /usr/local/bin/lnx
 test -f /etc/lnx-release
 test -f /usr/share/backgrounds/lnx/lnx-wallpaper.svg
 test -f /etc/dconf/db/local
+test -f /usr/share/plymouth/themes/lnx/lnx.plymouth
+grep -q '^PRETTY_NAME="LNX OS 0.2"' /etc/os-release
 
 echo "==> LNX post-install completado"

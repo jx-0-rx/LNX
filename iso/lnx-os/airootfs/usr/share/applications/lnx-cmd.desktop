@@ -3,6 +3,6 @@ Type=Application
 Name=LNX CMD
 Comment=Intérprete compatible con cmd.exe
 Exec=lnx-cmd
-Icon=utilities-terminal
+Icon=lnx-cmd
 Terminal=true
 Categories=System;TerminalEmulator;

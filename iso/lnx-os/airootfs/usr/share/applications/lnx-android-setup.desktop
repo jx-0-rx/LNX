@@ -3,6 +3,6 @@ Type=Application
 Name=Configurar Android (Waydroid)
 Comment=Instala Android y, opcionalmente, Play Store
 Exec=lnx-android-setup
-Icon=waydroid
+Icon=lnx-android
 Terminal=true
 Categories=System;Settings;

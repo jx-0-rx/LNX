@@ -1,0 +1,13 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = lsb-release
+Target = gdm
+Target = archlinux-logos
+
+[Action]
+Description = Restaurando identidad de LNX OS...
+When = PostTransaction
+Exec = /usr/local/bin/lnx-branding-apply --quiet

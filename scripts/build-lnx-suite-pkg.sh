@@ -7,7 +7,7 @@ REPO=/mnt/c/Users/naira/Downloads/LNX
 OVERLAY="$REPO/iso/lnx-os/airootfs"
 BUILD=/home/lnx/build/lnx-pkgs
 OUT=/home/lnx/repo
-VER=0.1
+VER=0.2
 REL=1
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -24,32 +24,36 @@ mkdir -p "$BUILD" "$OUT"
 F="$BUILD/lnx-suite/files"
 
 echo "==> Copiando archivos de lnx-suite"
-for bin in lnx lnx-store lnx-migrate lnx-look lnx-look-gui lnx-android-setup lnx-cmd lnx-msstore gnome-tour; do
+for bin in lnx lnx-store lnx-migrate lnx-look lnx-look-gui lnx-android-setup lnx-cmd lnx-msstore lnx-branding-apply gnome-tour; do
     install -Dm755 "$OVERLAY/usr/local/bin/$bin" "$F/usr/local/bin/$bin"
 done
 for desk in lnx-shell lnx-store lnx-migrate lnx-look lnx-cmd lnx-msstore lnx-android-setup; do
     install -Dm644 "$OVERLAY/usr/share/applications/$desk.desktop" "$F/usr/share/applications/$desk.desktop"
 done
-install -Dm644 "$OVERLAY/usr/share/backgrounds/lnx/lnx-wallpaper.svg" "$F/usr/share/backgrounds/lnx/lnx-wallpaper.svg"
+mkdir -p "$F/usr/share/icons" "$F/usr/share/pixmaps" "$F/usr/share/backgrounds/lnx" "$F/usr/share/plymouth/themes" "$F/usr/share/lnx"
+cp -a "$OVERLAY/usr/share/icons/." "$F/usr/share/icons/"
+cp -a "$OVERLAY/usr/share/pixmaps/"lnx-* "$F/usr/share/pixmaps/"
+cp -a "$OVERLAY/usr/share/backgrounds/lnx/." "$F/usr/share/backgrounds/lnx/"
+cp -a "$OVERLAY/usr/share/lnx/." "$F/usr/share/lnx/"
+cp -a "$OVERLAY/usr/share/plymouth/themes/lnx" "$F/usr/share/plymouth/themes/"
+install -Dm644 "$OVERLAY/etc/dconf/profile/gdm" "$F/etc/dconf/profile/gdm"
+install -Dm644 "$OVERLAY/etc/dconf/db/gdm.d/00-lnx" "$F/etc/dconf/db/gdm.d/00-lnx"
+install -Dm644 "$OVERLAY/etc/pacman.d/hooks/90-lnx-branding.hook" "$F/etc/pacman.d/hooks/90-lnx-branding.hook"
+install -Dm644 "$OVERLAY/etc/lnx-release" "$F/etc/lnx-release"
 install -Dm644 "$OVERLAY/etc/dconf/db/local.d/00-lnx" "$F/etc/dconf/db/local.d/00-lnx"
 install -Dm644 "$OVERLAY/etc/dconf/profile/user" "$F/etc/dconf/profile/user"
 install -Dm644 "$OVERLAY/etc/systemd/system/lnx-flathub.service" "$F/etc/systemd/system/lnx-flathub.service"
 install -Dm644 "$OVERLAY/etc/systemd/system/waydroid-container.service.d/binder.conf" "$F/etc/systemd/system/waydroid-container.service.d/binder.conf"
 
-cat > "$F/etc/lnx-release" <<'EOF'
-NAME="LNX OS"
-PRETTY_NAME="LNX OS 0.1 (Arch base)"
-ID=lnx
-ID_LIKE=arch
-BUILD_ID=rolling
-ANSI_COLOR="38;2;23;147;209"
-HOME_URL="https://lnx.os"
-DOCUMENTATION_URL="https://lnx.os/docs"
-SUPPORT_URL="https://lnx.os/support"
-BUG_REPORT_URL="https://lnx.os/issues"
-LOGO=lnx-logo
-EOF
+chown -R lnx:lnx "$F"
+
 chmod 644 "$F/etc/lnx-release"
+chmod 644 "$F/etc/dconf/db/local.d/00-lnx" "$F/etc/dconf/db/gdm.d/00-lnx" \
+    "$F/etc/dconf/profile/user" "$F/etc/dconf/profile/gdm" \
+    "$F/etc/pacman.d/hooks/90-lnx-branding.hook"
+find "$F/usr/share/icons" -type f -exec chmod 644 {} + 2>/dev/null || true
+find "$F/usr/share/plymouth/themes/lnx" -type f -exec chmod 644 {} + 2>/dev/null || true
+chmod 644 "$F/usr/share/pixmaps/"* "$F/usr/share/backgrounds/lnx/"* "$F/usr/share/lnx/"* 2>/dev/null || true
 
 mkdir -p "$F/etc/tmpfiles.d"
 cat > "$F/etc/tmpfiles.d/10-lnx-suite.conf" <<'EOF'
@@ -61,6 +65,7 @@ z /usr/local/bin/lnx-look-gui 0755 root root -
 z /usr/local/bin/lnx-android-setup 0755 root root -
 z /usr/local/bin/lnx-cmd 0755 root root -
 z /usr/local/bin/lnx-msstore 0755 root root -
+z /usr/local/bin/lnx-branding-apply 0755 root root -
 z /usr/local/bin/gnome-tour 0755 root root -
 L+ /usr/bin/gnome-tour - - - - /usr/local/bin/gnome-tour
 EOF
@@ -69,6 +74,7 @@ chmod 644 "$F/etc/tmpfiles.d/10-lnx-suite.conf"
 cat > "$BUILD/lnx-suite/lnx-suite.install" <<'EOF'
 post_install() {
     dconf update 2>/dev/null || true
+    /usr/local/bin/lnx-branding-apply --quiet 2>/dev/null || true
     systemctl enable lnx-flathub.service 2>/dev/null || true
     update-desktop-database -q /usr/share/applications 2>/dev/null || true
     ln -sf /usr/local/bin/gnome-tour /usr/bin/gnome-tour 2>/dev/null || true
@@ -84,10 +90,10 @@ pkgdesc="LNX OS suite: Shell, Store, Migrate, branding and desktop defaults"
 arch=('any')
 url="https://lnx.os"
 license=('GPL-3.0-only')
-depends=('bash' 'coreutils' 'python' 'python-gobject' 'gtk4' 'libadwaita' 'flatpak' 'dconf' 'zenity' 'sudo' 'polkit' 'gnome-console' 'xdg-utils')
-optdepends=('paru-bin: proveedor AUR de la Store' 'gnome-shell: escritorio GNOME' 'waydroid: Android' 'wine: aplicaciones Windows')
+depends=('bash' 'coreutils' 'python' 'python-gobject' 'gtk4' 'libadwaita' 'flatpak' 'dconf' 'zenity' 'sudo' 'polkit' 'gnome-console' 'xdg-utils' 'plymouth' 'inter-font')
+optdepends=('paru-bin: proveedor de la comunidad' 'gnome-shell: escritorio GNOME' 'waydroid: Android' 'wine: aplicaciones Windows')
 install=lnx-suite.install
-backup=('etc/dconf/db/local.d/00-lnx' 'etc/lnx-release')
+backup=('etc/dconf/db/local.d/00-lnx' 'etc/dconf/db/gdm.d/00-lnx' 'etc/lnx-release')
 source=()
 package() {
     cp -a "\$startdir/files/." "\$pkgdir/"
@@ -100,7 +106,7 @@ cat > "$BUILD/lnx-meta/PKGBUILD" <<EOF
 pkgname=lnx-meta
 pkgver=$VER
 pkgrel=$REL
-pkgdesc="LNX OS full experience: GNOME, gaming, Android, Windows and AUR"
+pkgdesc="LNX OS full experience: GNOME, gaming, Android, Windows and community"
 arch=('any')
 url="https://lnx.os"
 license=('GPL-3.0-only')
@@ -155,11 +161,13 @@ depends=(
     'android-udev'
     'linux-headers'
     'git'
+    'inter-font'
+    'otf-atkinsonhyperlegiblemono-nerd'
 )
 source=()
 package() {
     install -d "\$pkgdir/usr/share/lnx"
-    echo "LNX OS 0.1 meta package" > "\$pkgdir/usr/share/lnx/lnx-meta.txt"
+    echo "LNX OS 0.2 meta package" > "\$pkgdir/usr/share/lnx/lnx-meta.txt"
 }
 EOF
 

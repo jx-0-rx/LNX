@@ -13,6 +13,7 @@ echo "==> Preparando perfil desde releng"
 mkdir -p /home/lnx/profiles
 rm -rf "$PROFILE" "$WORK"
 mkdir -p "$OUT"
+rm -f "$OUT"/lnx-os-*.iso "$OUT"/lnx-os.sha256
 cp -a "$RELENG" "$PROFILE"
 
 echo "==> Aplicando overlay de LNX OS"
@@ -59,7 +60,7 @@ sed -i 's/^iso_name=.*/iso_name="lnx-os"/'           "$PROFILE/profiledef.sh"
 sed -i 's/^iso_label=.*/iso_label="LNX_OS"/'         "$PROFILE/profiledef.sh"
 sed -i 's/^iso_publisher=.*/iso_publisher="LNX OS"/' "$PROFILE/profiledef.sh"
 sed -i 's/^iso_application=.*/iso_application="LNX OS Live"/' "$PROFILE/profiledef.sh"
-sed -i 's/^iso_version=.*/iso_version="0.1"/'        "$PROFILE/profiledef.sh"
+sed -i 's/^iso_version=.*/iso_version="0.2"/'        "$PROFILE/profiledef.sh"
 grep -q '^kernel_params_x86_64=' "$PROFILE/profiledef.sh" || echo 'kernel_params_x86_64="console=ttyS0,115200 cow_spacesize=2G"' >> "$PROFILE/profiledef.sh"
 sed -i "s|^airootfs_image_tool_options=.*|airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '15' '-b' '1M')|" "$PROFILE/profiledef.sh"
 
@@ -95,7 +96,14 @@ chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-store"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-migrate"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-install"
+chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-branding-apply"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/gnome-tour"
+find "$PROFILE/airootfs/usr/share/icons" -type f -exec chmod 644 {} + 2>/dev/null || true
+find "$PROFILE/airootfs/usr/share/plymouth/themes/lnx" -type f -exec chmod 644 {} + 2>/dev/null || true
+chmod 644 "$PROFILE/airootfs/usr/share/pixmaps/"lnx-* 2>/dev/null || true
+chmod 644 "$PROFILE/airootfs/usr/share/backgrounds/lnx/"* 2>/dev/null || true
+chmod 644 "$PROFILE/airootfs/usr/share/lnx/"* 2>/dev/null || true
+chmod 644 "$PROFILE/airootfs/etc/dconf/db/gdm.d/00-lnx" "$PROFILE/airootfs/etc/dconf/profile/gdm" "$PROFILE/airootfs/etc/pacman.d/hooks/90-lnx-branding.hook"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-android-setup.desktop"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-look.desktop"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-cmd.desktop"
@@ -115,7 +123,8 @@ echo "==> Compilando base dconf del sistema"
 pacman -S --needed --noconfirm dconf >/dev/null
 mkdir -p "$PROFILE/airootfs/etc/dconf/db"
 dconf compile "$PROFILE/airootfs/etc/dconf/db/local" "$PROFILE/airootfs/etc/dconf/db/local.d"
-chmod 644 "$PROFILE/airootfs/etc/dconf/db/local" "$PROFILE/airootfs/etc/dconf/profile/user"
+dconf compile "$PROFILE/airootfs/etc/dconf/db/gdm" "$PROFILE/airootfs/etc/dconf/db/gdm.d"
+chmod 644 "$PROFILE/airootfs/etc/dconf/db/local" "$PROFILE/airootfs/etc/dconf/db/gdm" "$PROFILE/airootfs/etc/dconf/profile/user" "$PROFILE/airootfs/etc/dconf/profile/gdm"
 
 echo "==> mkarchiso"
 mkarchiso -v -w "$WORK" -o "$OUT" "$PROFILE"

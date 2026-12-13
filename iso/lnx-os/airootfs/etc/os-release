@@ -1,11 +1,14 @@
 NAME="LNX OS"
-PRETTY_NAME="LNX OS 0.1 (Arch base)"
+PRETTY_NAME="LNX OS 0.2"
 ID=lnx
 ID_LIKE=arch
 BUILD_ID=rolling
-ANSI_COLOR="38;2;23;147;209"
+VERSION_ID=0.2
+ANSI_COLOR="38;2;47;129;247"
 HOME_URL="https://lnx.os"
 DOCUMENTATION_URL="https://lnx.os/docs"
 SUPPORT_URL="https://lnx.os/support"
 BUG_REPORT_URL="https://lnx.os/issues"
 LOGO=lnx-logo
+IMAGE_ID=lnx-os
+IMAGE_VERSION=0.2

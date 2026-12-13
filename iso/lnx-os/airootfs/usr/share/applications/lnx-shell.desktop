@@ -3,6 +3,6 @@ Type=Application
 Name=LNX Shell
 Comment=Gestión integral de LNX OS
 Exec=kgx -e lnx
-Icon=utilities-terminal
+Icon=lnx-shell
 Terminal=false
 Categories=System;TerminalEmulator;

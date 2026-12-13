@@ -15,7 +15,8 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib
 
 APP_ID = "os.lnx.Store"
-VERSION = "0.1"
+VERSION = "0.2"
+PROVIDER_LABELS = {"pacman": "Sistema", "AUR": "Comunidad", "Flatpak": "Flatpak"}
 
 
 def run(cmd, capture=True):
@@ -110,7 +111,8 @@ def install_item(item):
 class StoreWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="LNX Store")
-        self.set_default_size(820, 620)
+        self.set_default_size(880, 680)
+        self.set_icon_name("lnx-store")
         self.items = []
         self._query = None
         if "--query" in sys.argv:
@@ -119,30 +121,78 @@ class StoreWindow(Adw.ApplicationWindow):
             except IndexError:
                 self._query = None
 
+        self.toast_overlay = Adw.ToastOverlay()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         header = Adw.HeaderBar()
-        title = Adw.WindowTitle(title="LNX Store", subtitle="pacman · Flatpak · AUR")
+        title = Adw.WindowTitle(title="LNX Store", subtitle="Sistema · Flatpak · Comunidad")
         header.set_title_widget(title)
         box.append(header)
 
+        css = Gtk.CssProvider()
+        css.load_from_data(b"""
+            .lnx-hero {
+                background-image: linear-gradient(135deg, #07152b 0%, #0a2240 55%, #123a66 100%);
+                border-radius: 18px;
+            }
+            .lnx-hero-title { font-size: 30px; font-weight: 800; color: #f8fafc; }
+            .lnx-hero-sub { color: #9fb6cc; font-size: 14px; }
+            .lnx-chip { border-radius: 999px; padding: 6px 14px; }
+            .lnx-provider { font-weight: 600; color: #38bdf8; }
+        """)
+        Gtk.StyleContext.add_provider_for_display(
+            self.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        hero.add_css_class("lnx-hero")
+        hero.set_margin_top(12)
+        hero.set_margin_start(12)
+        hero.set_margin_end(12)
+        hero.set_margin_bottom(6)
+        hero.set_size_request(-1, 140)
+        hero_title = Gtk.Label(label="LNX Store", xalign=0)
+        hero_title.add_css_class("lnx-hero-title")
+        hero_title.set_margin_start(22)
+        hero_title.set_margin_top(24)
+        hero_sub = Gtk.Label(label="Aplicaciones, juegos y herramientas para tu LNX OS", xalign=0)
+        hero_sub.add_css_class("lnx-hero-sub")
+        hero_sub.set_margin_start(22)
+        hero.append(hero_title)
+        hero.append(hero_sub)
+        box.append(hero)
+
+        chips = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        chips.set_margin_start(12)
+        chips.set_margin_end(12)
+        chips.set_margin_top(6)
+        for label, query in [("Gaming", "steam"), ("Android", "waydroid"),
+                             ("Windows", "wine"), ("Internet", "firefox")]:
+            chip = Gtk.Button(label=label)
+            chip.add_css_class("lnx-chip")
+            chip.connect("clicked", lambda _b, q=query: self.quick_search(q))
+            chips.append(chip)
+        box.append(chips)
+
         search_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        search_box.set_margin_top(12)
+        search_box.set_margin_top(10)
         search_box.set_margin_start(12)
         search_box.set_margin_end(12)
         self.entry = Gtk.SearchEntry(placeholder_text="Buscar apps y paquetes…")
         self.entry.set_hexpand(True)
         self.entry.connect("activate", lambda *_: self.search())
         search_box.append(self.entry)
-        self.provider = Gtk.DropDown.new_from_strings(["Todos", "pacman", "Flatpak", "AUR"])
+        self.provider = Gtk.DropDown.new_from_strings(["Todos", "Sistema", "Flatpak", "Comunidad"])
         search_box.append(self.provider)
         btn = Gtk.Button(label="Buscar")
         btn.connect("clicked", lambda *_: self.search())
         search_box.append(btn)
+        self.spinner = Gtk.Spinner()
+        search_box.append(self.spinner)
         box.append(search_box)
 
-        self.status = Gtk.Label(label="Escribe y pulsa Buscar")
+        self.status = Gtk.Label(label="Escribe, elige una categoría o pulsa Buscar")
         self.status.set_margin_top(6)
         self.status.set_margin_bottom(6)
+        self.status.add_css_class("dim-label")
         box.append(self.status)
 
         scroll = Gtk.ScrolledWindow(vexpand=True)
@@ -150,16 +200,23 @@ class StoreWindow(Adw.ApplicationWindow):
         self.listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         scroll.set_child(self.listbox)
         box.append(scroll)
-        self.set_content(box)
+        self.toast_overlay.set_child(box)
+        self.set_content(self.toast_overlay)
         if self._query:
             self.entry.set_text(self._query)
             self.search()
+
+    def quick_search(self, query):
+        self.entry.set_text(query)
+        self.search()
+
 
     def search(self):
         query = self.entry.get_text().strip()
         if not query:
             return
         self.status.set_text("Buscando…")
+        self.spinner.start()
         self.clear()
         threading.Thread(target=self._search_thread, args=(query,), daemon=True).start()
 
@@ -183,24 +240,30 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def show_results(self, items):
         self.items = items
+        self.spinner.stop()
         if not items:
             self.status.set_text("Sin resultados.")
             return
         self.status.set_text(f"{len(items)} resultados")
         for item in items:
             row = Gtk.ListBoxRow()
-            h = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            h = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             h.set_margin_top(8)
             h.set_margin_bottom(8)
             h.set_margin_start(10)
             h.set_margin_end(10)
+            icon = Gtk.Image.new_from_icon_name("system-software-install")
+            icon.set_pixel_size(32)
+            h.append(icon)
             text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             text.set_hexpand(True)
             name = Gtk.Label(label=item["name"], xalign=0)
             name.add_css_class("heading")
-            desc = Gtk.Label(label=f'{item["provider"]} · {item["repo"]} {item["version"]}', xalign=0)
-            desc.add_css_class("dim-label")
-            d = Gtk.Label(label=item["desc"][:120], xalign=0)
+            provider = PROVIDER_LABELS.get(item["provider"], item["provider"])
+            version = f" · {item['version']}" if item.get("version") else ""
+            desc = Gtk.Label(label=f"{provider}{version}", xalign=0)
+            desc.add_css_class("lnx-provider")
+            d = Gtk.Label(label=item["desc"][:140], xalign=0)
             d.set_wrap(True)
             text.append(name)
             text.append(desc)
@@ -214,7 +277,8 @@ class StoreWindow(Adw.ApplicationWindow):
         return False
 
     def install(self, item):
-        self.status.set_text(f"Instalando {item['name']} ({item['provider']})…")
+        self.status.set_text(f"Instalando {item['name']} ({PROVIDER_LABELS.get(item['provider'], item['provider'])})…")
+        self.spinner.start()
         threading.Thread(target=self._install_thread, args=(item,), daemon=True).start()
 
     def _install_thread(self, item):
@@ -222,11 +286,16 @@ class StoreWindow(Adw.ApplicationWindow):
         GLib.idle_add(self.after_install, item, ok, log)
 
     def after_install(self, item, ok, log):
+        self.spinner.stop()
         if ok:
             self.status.set_text(f"{item['name']} instalado correctamente.")
+            toast = Adw.Toast.new(f"{item['name']} instalado")
         else:
             self.status.set_text(f"Error instalando {item['name']}. Revisa el proveedor.")
+            toast = Adw.Toast.new(f"No se pudo instalar {item['name']}")
             print(log)
+        toast.set_timeout(3)
+        self.toast_overlay.add_toast(toast)
         return False
 
 

@@ -1,12 +1,25 @@
 [org/gnome/desktop/wm/preferences]
 button-layout='appmenu:minimize,maximize,close'
+num-workspaces=4
+
+[org/gnome/mutter]
+dynamic-workspaces=false
 
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
 gtk-theme='Adwaita-dark'
 icon-theme='Papirus-Dark'
 cursor-theme='Adwaita'
-font-name='Cantarell 11'
+cursor-size=24
+accent-color='blue'
+font-name='Inter 11'
+document-font-name='Inter 11'
+titlebar-font='Inter Bold 11'
+monospace-font-name='Atkinson Hyperlegible Mono Nerd Font 10'
+clock-format='24h'
+clock-show-weekday=true
+show-battery-percentage=true
+enable-hot-corners=false
 
 [org/gnome/desktop/background]
 picture-uri='file:///usr/share/backgrounds/lnx/lnx-wallpaper.svg'
@@ -14,14 +27,17 @@ picture-uri-dark='file:///usr/share/backgrounds/lnx/lnx-wallpaper.svg'
 primary-color='#050b18'
 color-shading-type='solid'
 
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/lnx/lnx-wallpaper.svg'
+
 [org/gnome/shell]
-favorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop', 'steam.desktop', 'net.lutris.Lutris.desktop']
-enabled-extensions=['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com']
+favorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop', 'lnx-store.desktop', 'steam.desktop', 'net.lutris.Lutris.desktop', 'lnx-shell.desktop']
+enabled-extensions=['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', 'appindicatorsupport@rgcjonas.gmail.com', 'ding@rastersoft.com']
 welcome-dialog-last-shown-version='999.0'
 
 [org/gnome/shell/extensions/dash-to-panel]
 panel-position='BOTTOM'
-panel-size=48
+panel-size=44
 stockgs-keep-top-panel=false
 show-activities-button=false
 show-favorites=true
@@ -34,6 +50,16 @@ menu-layout='windows'
 show-home=true
 show-trash=true
 icon-size='standard'
+
+[org/gnome/nautilus/preferences]
+default-folder-viewer='list-view'
+show-hidden=false
+
+[org/gnome/desktop/peripherals/touchpad]
+tap-to-click=true
+
+[org/gnome/desktop/sound]
+event-sounds=true
 
 [org/gnome/settings-daemon/plugins/media-keys]
 custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom0/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1/', '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom2/']

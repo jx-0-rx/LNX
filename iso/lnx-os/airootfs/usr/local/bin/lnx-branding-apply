@@ -1,0 +1,121 @@
+#!/bin/bash
+# Aplica el branding de LNX OS sobre un sistema Arch (live o instalado).
+# Uso: lnx-branding-apply [--quiet] [--boot]
+set -euo pipefail
+
+QUIET=0
+BOOT=0
+for arg in "$@"; do
+    case "$arg" in
+        --quiet) QUIET=1 ;;
+        --boot) BOOT=1 ;;
+    esac
+done
+log() { [ "$QUIET" -eq 0 ] && echo "==> $*" || true; }
+SHARE=/usr/share/lnx
+
+log "Aplicando identidad LNX OS"
+if [ -f "$SHARE/os-release" ]; then
+    rm -f /etc/os-release
+    install -Dm644 "$SHARE/os-release" /etc/os-release
+    install -Dm644 "$SHARE/os-release" /usr/lib/os-release
+fi
+[ -f "$SHARE/lsb-release" ] && install -Dm644 "$SHARE/lsb-release" /etc/lsb-release
+[ -f "$SHARE/issue" ] && install -Dm644 "$SHARE/issue" /etc/issue
+[ -f "$SHARE/issue" ] && install -Dm644 "$SHARE/issue" /etc/issue.net
+[ -f "$SHARE/motd" ] && install -Dm644 "$SHARE/motd" /etc/motd
+
+rm -f /etc/arch-release /usr/share/factory/etc/arch-release
+
+# Logos: sustituye los pixmaps de la distro base por los de LNX
+replace_logo() {
+    src="/usr/share/pixmaps/$1"
+    dst="/usr/share/pixmaps/$2"
+    [ -f "$src" ] && install -Dm644 "$src" "$dst"
+}
+replace_logo lnx-logo.png archlinux-logo.png
+replace_logo lnx-logo.svg archlinux-logo.svg
+replace_logo lnx-logo-text.svg archlinux-logo-text.svg
+replace_logo lnx-logo-text.svg archlinux-logo-text-dark.svg
+
+# GDM: perfil + defaults (fondo, logo y tema)
+mkdir -p /etc/dconf/db/gdm.d /etc/dconf/profile
+if ! grep -q '^system-db:gdm' /etc/dconf/profile/gdm 2>/dev/null; then
+    cat > /etc/dconf/profile/gdm <<'EOF'
+user-db:user
+system-db:gdm
+file-db:/usr/share/gdm/greeter-dconf-defaults
+EOF
+fi
+if command -v dconf >/dev/null 2>&1; then
+    dconf update 2>/dev/null || true
+fi
+
+if [ "$BOOT" -eq 1 ]; then
+    log "Branding de arranque"
+
+    # systemd-boot
+    if [ -d /boot/loader/entries ]; then
+        for f in /boot/loader/entries/*.conf; do
+            [ -f "$f" ] || continue
+            base=$(basename "$f")
+            case "$base" in
+                arch.conf) new=lnx.conf ;;
+                arch-fallback.conf) new=lnx-fallback.conf ;;
+                *) new="$base" ;;
+            esac
+            if [[ "$base" == *fallback* ]]; then
+                sed -i 's/^title .*/title LNX OS (fallback)/' "$f"
+            else
+                sed -i 's/^title .*/title LNX OS/' "$f"
+            fi
+            if grep -q '^options ' "$f"; then
+                grep -q ' splash' "$f" || sed -i '/^options /s/$/ splash/' "$f"
+            fi
+            if [ "$new" != "$base" ]; then
+                mv "$f" "/boot/loader/entries/$new"
+            fi
+        done
+        if [ -f /boot/loader/loader.conf ]; then
+            DEFAULT_ENTRY=""
+            for f in /boot/loader/entries/*.conf; do
+                case "$(basename "$f")" in
+                    *fallback*) ;;
+                    *) DEFAULT_ENTRY="$(basename "$f")"; break ;;
+                esac
+            done
+            if [ -n "$DEFAULT_ENTRY" ]; then
+                sed -i "s/^default .*/default $DEFAULT_ENTRY/" /boot/loader/loader.conf
+            fi
+        fi
+    fi
+
+    # GRUB
+    if [ -f /etc/default/grub ]; then
+        sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="LNX OS"/' /etc/default/grub
+        grep -q '^GRUB_BACKGROUND=' /etc/default/grub || \
+            echo 'GRUB_BACKGROUND="/usr/share/backgrounds/lnx/lnx-grub.png"' >> /etc/default/grub
+        if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
+            grep -q 'splash' /etc/default/grub || \
+                sed -i 's/^\(GRUB_CMDLINE_LINUX_DEFAULT="[^"]*\)"/\1 splash"/' /etc/default/grub
+        else
+            echo 'GRUB_CMDLINE_LINUX_DEFAULT="splash"' >> /etc/default/grub
+        fi
+        if command -v grub-mkconfig >/dev/null 2>&1; then
+            grub-mkconfig -o /boot/grub/grub.cfg 2>/dev/null || true
+        fi
+    fi
+
+    # Plymouth
+    if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+        if ! grep -q 'plymouth' /etc/mkinitcpio.conf 2>/dev/null; then
+            sed -i 's/ block / plymouth block /' /etc/mkinitcpio.conf 2>/dev/null || true
+        fi
+        plymouth-set-default-theme lnx 2>/dev/null || true
+        if command -v mkinitcpio >/dev/null 2>&1; then
+            mkinitcpio -P 2>/dev/null || true
+        fi
+    fi
+fi
+
+log "Branding LNX aplicado"

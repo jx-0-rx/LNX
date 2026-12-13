@@ -3,6 +3,6 @@ Type=Application
 Name=Estilo de escritorio (LNX Look)
 Comment=Cambia entre la experiencia Windows y macOS
 Exec=lnx-look-gui
-Icon=preferences-desktop-theme
+Icon=lnx-look
 Terminal=false
 Categories=Settings;DesktopSettings;

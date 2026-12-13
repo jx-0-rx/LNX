@@ -8,7 +8,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 if ! command -v archinstall >/dev/null 2>&1; then
-    echo "archinstall no está instalado."
+    echo "El instalador guiado no está disponible."
     read -rp "Pulsa Enter para salir..."
     exit 1
 fi
@@ -76,15 +76,16 @@ cat <<'EOF'
 ============================================================
   LNX OS — Instalador
 ============================================================
-  Se abrirá archinstall con multilib habilitado y un paso
-  final automático que instala la capa LNX:
+  Se abrirá el instalador guiado de LNX OS con multilib
+  habilitado y un paso final automático que instala la
+  capa LNX:
 
     - LNX Shell, Store y Migrate
     - Escritorio, extensiones y ajustes LNX
     - Gaming (Steam, Lutris, MangoHud, GameMode)
     - Android (Waydroid + binder bajo demanda)
     - Windows (Wine, LNX CMD, MS Store experimental)
-    - paru (proveedor AUR)
+    - paru (proveedor de la comunidad)
 
   Recomendaciones:
    - Haz copia de seguridad de tus datos.

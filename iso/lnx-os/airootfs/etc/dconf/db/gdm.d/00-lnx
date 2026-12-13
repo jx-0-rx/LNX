@@ -1,0 +1,12 @@
+[org/gnome/login-screen]
+logo='/usr/share/pixmaps/lnx-logo.png'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/lnx/lnx-gdm.png'
+picture-uri-dark='file:///usr/share/backgrounds/lnx/lnx-gdm.png'
+primary-color='#050b18'
+color-shading-type='solid'
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+accent-color='blue'

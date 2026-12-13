@@ -3,6 +3,6 @@ Type=Application
 Name=LNX MS Store (experimental)
 Comment=Instala paquetes MSIX/AppX/MSI locales con Wine
 Exec=lnx-msstore --help
-Icon=wine
+Icon=lnx-msstore
 Terminal=true
 Categories=System;PackageManager;

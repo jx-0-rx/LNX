@@ -2,12 +2,13 @@
 # LNX Shell — CLI de gestión integral de LNX OS
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.1"
+VERSION = "0.2"
 
 
 def run(cmd, capture=True, check=False):
@@ -66,10 +67,16 @@ def os_name():
     return "LNX OS"
 
 
+def kernel_name():
+    rel = platform.release()
+    m = re.match(r"(\d+\.\d+\.\d+)", rel)
+    return m.group(1) if m else rel.split("-")[0]
+
+
 def cmd_status(args):
     title("LNX OS — estado")
-    print(f"  Sistema: {os_name()} {VERSION}")
-    print(f"  Kernel:  {platform.release()}")
+    print(f"  Sistema: {os_name()}")
+    print(f"  Kernel:  {kernel_name()} (LNX)")
     print(f"  Uptime:  {out(['uptime', '-p']) or 'n/d'}")
     mem = out(["free", "-h"])
     if mem:
@@ -77,21 +84,21 @@ def cmd_status(args):
     disk = shutil.disk_usage("/")
     print(f"  Disco /: {disk.used/1e9:.1f} GB usados de {disk.total/1e9:.1f} GB")
     updates = out(["pacman", "-Qu"])
-    print(f"  Updates: {len(updates.splitlines())} paquetes pendientes (pacman)")
+    print(f"  Updates: {len(updates.splitlines())} paquetes pendientes (sistema)")
     ui = out(["lnx-look", "status"]) or "windows"
     print(f"  Estilo:  {ui}")
     title("Proveedores")
-    ok("pacman") if shutil.which("pacman") else bad("pacman")
+    ok("Sistema") if shutil.which("pacman") else bad("Sistema")
     ok("Flatpak") if shutil.which("flatpak") else warn("Flatpak no instalado")
     ok("Wine") if shutil.which("wine") else warn("Wine no instalado")
     ok("Waydroid") if shutil.which("waydroid") else warn("Waydroid no instalado")
-    ok("AUR (paru)") if shutil.which("paru") else warn("paru no instalado")
+    ok("Comunidad (paru)") if shutil.which("paru") else warn("paru no instalado")
 
 
 def cmd_doctor(args):
     title("LNX Doctor")
     checks = []
-    net = run(["bash", "-c", "getent hosts archlinux.org >/dev/null 2>&1"])
+    net = run(["bash", "-c", "getent hosts flathub.org >/dev/null 2>&1"])
     checks.append(("Red/DNS", net is not None and net.returncode == 0))
     for svc in ["NetworkManager", "gdm", "bluetooth"]:
         r = run(["systemctl", "is-active", "--quiet", svc])
@@ -128,14 +135,14 @@ def cmd_drivers(args):
     title("Sugerencias")
     print("  lnx hardware   → inventario completo")
     print("  sudo dmesg -w  → observar carga de drivers")
-    print("  pacman -S linux-firmware  → firmware base")
+    print("  lnx install linux-firmware  → firmware base")
 
 
 def cmd_update(args):
-    title("Actualizando sistema (pacman)")
+    title("Actualizando el sistema")
     rc = sudo(["pacman", "-Syu", "--noconfirm"])
     if rc.returncode != 0:
-        bad("pacman terminó con error")
+        bad("El sistema terminó con error")
     if shutil.which("flatpak"):
         title("Actualizando Flatpak")
         subprocess.run(["flatpak", "update", "-y"])
@@ -148,7 +155,7 @@ def cmd_search(args):
         return 1
     q = " ".join(args)
     ensure_db()
-    title(f"pacman: {q}")
+    title(f"Sistema: {q}")
     r = run(["pacman", "-Ss", q])
     lines = (r.stdout if r else "").splitlines()
     shown = 0
@@ -175,7 +182,7 @@ def cmd_install(args):
         title(f"Instalando Flatpak {pkg}")
         return subprocess.run(["flatpak", "install", "--user", "-y", "flathub", pkg]).returncode
     ensure_db()
-    title(f"Instalando {pkg} con pacman")
+    title(f"Instalando {pkg}")
     return sudo(["pacman", "-S", "--needed", "--noconfirm", pkg]).returncode
 
 
@@ -237,9 +244,9 @@ def cmd_help(args):
   lnx doctor              Diagnóstico
   lnx hardware            Inventario de hardware
   lnx drivers             Drivers/firmware
-  lnx update              Actualizar pacman + Flatpak
-  lnx search <texto>      Buscar paquetes/apps
-  lnx install <pkg>       Instalar (pacman/Flatpak)
+  lnx update              Actualizar sistema + Flatpak
+  lnx search <texto>      Buscar apps y paquetes
+  lnx install <pkg>       Instalar (sistema/Flatpak)
   lnx remove <pkg>        Desinstalar
   lnx services            Servicios activos
   lnx store               Abrir LNX Store
