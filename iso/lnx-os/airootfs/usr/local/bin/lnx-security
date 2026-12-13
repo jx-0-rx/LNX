@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+# LNX Security — auditoría local rápida y recomendaciones.
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+
+def have(name):
+    return shutil.which(name) is not None
+
+
+def out(cmd):
+    try:
+        r = subprocess.run(cmd, text=True, capture_output=True, timeout=30)
+        return (r.stdout or "").strip()
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return ""
+
+
+def ok(name, good, detail=""):
+    mark = "OK" if good else "REVISAR"
+    print(f"  [{mark:7}] {name}" + (f" — {detail}" if detail else ""))
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] not in ("status", "check"):
+        print("Uso: lnx-security")
+        return 1
+    print("LNX Security — auditoría local\n")
+
+    fw = out(["firewall-cmd", "--state"]) if have("firewall-cmd") else ""
+    ok("Firewall activo", fw == "running", fw or "firewalld no instalado")
+
+    sb = out(["mokutil", "--sb-state"]) if have("mokutil") else ""
+    ok("Secure Boot", "SecureBoot enabled" in sb, sb or "mokutil no instalado")
+
+    lsblk = out(["lsblk", "-o", "NAME,FSTYPE,MOUNTPOINT"])
+    ok("Cifrado de disco", "crypto_LUKS" in lsblk, "LUKS2 recomendado")
+
+    pending = len(out(["pacman", "-Qu"]).splitlines()) if have("pacman") else 0
+    ok("Actualizaciones", pending == 0, f"{pending} pendientes")
+
+    sig = ""
+    try:
+        sig = Path("/etc/pacman.conf").read_text(errors="ignore")
+    except OSError:
+        pass
+    repo_bad = "lnx-local" in sig and "TrustAll" in sig
+    ok("Repo local firmado", not repo_bad,
+       "lnx-local con TrustAll" if repo_bad else "sin repo local sin firma")
+
+    sudoers = ""
+    for path in Path("/etc/sudoers.d").glob("*"):
+        try:
+            sudoers += path.read_text(errors="ignore")
+        except OSError:
+            pass
+    ok("Sudo sin contraseña", "NOPASSWD" not in sudoers,
+       "revisa /etc/sudoers.d" if "NOPASSWD" in sudoers else "sin NOPASSWD")
+
+    listening = out(["ss", "-ltn"]) if have("ss") else ""
+    ok("Puertos en escucha", True, (listening.splitlines()[1:6] and "revisa ss -ltn") or "ninguno")
+
+    vuln = out(["arch-audit", "-q"]) if have("arch-audit") else ""
+    ok("Vulnerabilidades Arch", not vuln, vuln.splitlines()[0] if vuln else "sin avisos")
+
+    ok("Flatpak", have("flatpak"), "apps con permisos revisables con flatseal")
+    ok("Wine aislado", False, "los .exe corren con acceso al home; usa Bottles/VM")
+    ok("Waydroid", have("waydroid"), "imágenes GApps verificadas y bajo demanda")
+
+    print("\nRecomendaciones:")
+    print("  - Firma el repo lnx-local y usa SigLevel = Required DatabaseOptional.")
+    print("  - Activa Secure Boot con sbctl + UKI firmada.")
+    print("  - Usa LUKS2 (y TPM2 si tu equipo lo soporta) para el disco.")
+    print("  - Revisa permisos Flatpak con Flatseal; evita --filesystem=host.")
+    print("  - Ejecuta software Windows no confiable en Bottles Flatpak o una VM.")
+    print("  - Revisa PKGBUILDs de AUR y compila en chroot (devtools).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

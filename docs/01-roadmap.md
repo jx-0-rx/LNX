@@ -105,7 +105,7 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
   Windows, añadir remotos Flatpak, APK, biblioteca y búsqueda paralela
 - [x] Wallpaper Nova, panel translúcido, ArcMenu con logo LNX e iconos propios
 - [ ] Kernel con localversion LNX (eliminar `-arch1-1` de `uname`)
-- [ ] QA visual y de instalación de la ISO 0.3
+- [x] QA visual y de instalación de la ISO 0.3
 
 **Criterio de salida:** la experiencia visible no muestra branding de Arch y la UI es coherente
 en live e instalado.
@@ -115,3 +115,8 @@ en live e instalado.
 - [ ] Matriz de hardware y reportes `lnx hardware`
 - [ ] Canales de actualización y rollback
 - [ ] **LNX Forge** para construir nuestros paquetes e ISOs de forma reproducible (después de la Fase 6)
+- [x] Auditoría 0.3 → 0.4 y correcciones base (drivers/Vulkan, EXE/MSI, APK,
+  GameMode, volantes, firewall, iconos/metadatos)
+- [ ] Store 0.4: iconos/metadatos avanzados, estado instalado y capturas
+- [ ] Seguridad de distribución: repo/ISO firmada, Secure Boot, LUKS/TPM, sandbox
+- [ ] GUI de drivers/volantes y onboarding de primer arranque

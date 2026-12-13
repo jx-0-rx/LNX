@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.android.package-archive">
+    <comment>Android package</comment>
+    <comment xml:lang="es">Paquete Android</comment>
+    <glob pattern="*.apk"/>
+    <glob pattern="*.xapk"/>
+    <glob pattern="*.apkm"/>
+    <glob pattern="*.apks"/>
+    <icon name="lnx-android"/>
+  </mime-type>
+</mime-info>

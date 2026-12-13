@@ -83,14 +83,16 @@ cat <<'EOF'
     - LNX Shell, Store y Migrate
     - Escritorio, extensiones y ajustes LNX
     - Gaming (Steam, Lutris, MangoHud, GameMode)
-    - Android (Waydroid + binder bajo demanda)
-    - Windows (Wine, LNX CMD, MS Store experimental)
-    - paru (proveedor de la comunidad)
+    - Drivers detectados (Vulkan AMD/Intel, firmware, NVIDIA bajo demanda)
+    - Android (Waydroid + GApps bajo demanda; APK/XAPK/APKS)
+    - Windows (Wine, LNX CMD, MS Store; EXE/MSI/MSIX)
+    - Volantes/pedales (lnx wheels) y paru (comunidad)
 
   Recomendaciones:
    - Haz copia de seguridad de tus datos.
    - Si haces dual boot, no borres la partición de Windows.
    - Selecciona el disco correcto antes de formatear.
+   - Considera cifrado LUKS en el instalador para portátiles.
    - Elige el perfil **GNOME** para la experiencia LNX completa.
 
   El paso final se ejecuta solo; al terminar, reinicia.

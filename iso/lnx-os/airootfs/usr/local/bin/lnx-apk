@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+# LNX APK: instala APK, XAPK, APKM y APKS en Waydroid con sesión bajo demanda.
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+WAYDROID_ADB = "192.168.240.112:5555"
+
+
+def run(cmd, timeout=600, input_text=None):
+    try:
+        return subprocess.run(cmd, text=True, capture_output=True,
+                              timeout=timeout, input=input_text)
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return None
+
+
+def have(name):
+    return shutil.which(name) is not None
+
+
+def status_text():
+    r = run(["waydroid", "status"], timeout=10)
+    return ((r.stdout or "") + (r.stderr or "")) if r else ""
+
+
+def waydroid_ready():
+    if not have("waydroid"):
+        return False, "Waydroid no está instalado."
+    if not Path("/var/lib/waydroid/waydroid.cfg").exists():
+        return False, "Android no está inicializado. Abre «Configurar Android»."
+    text = status_text()
+    if "Session: RUNNING" in text:
+        return True, "Waydroid listo."
+    return False, "Waydroid está detenido; iniciando sesión…"
+
+
+def start_session():
+    ok, msg = waydroid_ready()
+    if ok:
+        return True, msg
+    if "no está instalado" in msg or "no está inicializado" in msg:
+        return False, msg
+    subprocess.Popen(["waydroid", "session", "start"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    for _ in range(30):
+        time.sleep(1)
+        if "Session: RUNNING" in status_text():
+            return True, "Waydroid iniciado."
+    return False, "No se pudo iniciar Waydroid. Ejecuta «lnx android»."
+
+
+def adb_install(apks):
+    if not have("adb"):
+        return False, "adb no está instalado."
+    run(["adb", "connect", WAYDROID_ADB], timeout=15)
+    r = run(["adb", "install-multiple", "-r"] + [str(a) for a in apks], timeout=900)
+    if r is not None and r.returncode == 0:
+        return True, "APK(s) instalados."
+    detail = (r.stderr or r.stdout or "").strip()[-300:] if r else "adb no disponible"
+    return False, detail
+
+
+def aapt_package(apk):
+    for tool in ("aapt", "aapt2"):
+        if have(tool):
+            r = run([tool, "dump", "badging", str(apk)], timeout=30)
+            if r is not None and r.returncode == 0:
+                for line in (r.stdout or "").splitlines():
+                    if line.startswith("package: name="):
+                        return line.split("name=", 1)[1].split()[0].strip("'\"")
+    return None
+
+
+def install_single(path):
+    ok, msg = start_session()
+    if not ok:
+        return False, msg
+    r = run(["waydroid", "app", "install", str(path)], timeout=900)
+    if r is not None and r.returncode == 0:
+        return True, "APK instalado."
+    # Fallback adb para APKs que waydroid app install rechaza.
+    ok2, msg2 = adb_install([path])
+    if ok2:
+        return True, msg2
+    detail = (r.stderr or r.stdout or "").strip()[-300:] if r else msg2
+    return False, detail or msg2
+
+
+def install_archive(path):
+    ok, msg = start_session()
+    if not ok:
+        return False, msg
+    tmp = Path(tempfile.mkdtemp(prefix="lnx-apk-"))
+    try:
+        try:
+            with zipfile.ZipFile(path) as z:
+                z.extractall(tmp)
+        except zipfile.BadZipFile:
+            return False, "El archivo no es un ZIP/APK válido."
+        apks = sorted(tmp.rglob("*.apk"))
+        if not apks:
+            return False, "No se encontraron APKs dentro del archivo."
+        # Base primero si existe; el resto son splits/configs.
+        apks.sort(key=lambda p: (0 if "base" in p.name.lower() else 1, p.name))
+        if len(apks) == 1:
+            return install_single(apks[0])
+        ok2, msg2 = adb_install(apks)
+        if not ok2:
+            base = apks[0]
+            ok3, msg3 = install_single(base)
+            if ok3:
+                return True, f"Base instalada; splits no aplicados ({msg2})."
+            return False, msg2 or msg3
+        # OBB (si existe): se necesita el package name.
+        obbs = sorted(tmp.rglob("*.obb"))
+        if obbs:
+            pkg = aapt_package(apks[0])
+            if pkg and have("adb"):
+                remote = f"/sdcard/Android/obb/{pkg}/"
+                run(["adb", "shell", "mkdir", "-p", remote], timeout=30)
+                for obb in obbs:
+                    run(["adb", "push", str(obb), remote], timeout=600)
+                return True, "APKs y OBB instalados."
+            return True, "APKs instalados; OBB requiere copiarlo a Android/obb."
+        return True, "APKs/splits instalados."
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def install(path):
+    p = Path(path).expanduser()
+    if not p.is_file():
+        return False, f"No se encuentra el archivo: {p}"
+    lower = p.name.lower()
+    if lower.endswith(".apk"):
+        return install_single(p)
+    if lower.endswith((".xapk", ".apkm", ".apks")):
+        return install_archive(p)
+    return False, "Formato no soportado. Usa .apk, .xapk, .apkm o .apks."
+
+
+def gui_pick():
+    if not have("zenity"):
+        return None
+    r = run(["zenity", "--file-selection", "--title=Instalar Android",
+             "--file-filter=Android|*.apk *.xapk *.apkm *.apks"], timeout=120)
+    if r is None or r.returncode != 0:
+        return None
+    return (r.stdout or "").strip() or None
+
+
+def notify(ok, msg):
+    if have("zenity"):
+        subprocess.run(["zenity", "--info" if ok else "--error",
+                        "--title=LNX Android", f"--text={msg}"],
+                       check=False)
+    print(("OK: " if ok else "ERROR: ") + msg, file=sys.stdout if ok else sys.stderr)
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help"):
+        print("""LNX APK — instala Android en Waydroid
+
+Uso:
+  lnx-apk <archivo.apk|.xapk|.apkm|.apks>
+  lnx-apk --gui
+
+Requiere Waydroid inicializado (lnx android). Inicia la sesión si está detenida.
+""")
+        return 0
+    if args[0] == "--gui":
+        path = gui_pick()
+        if not path:
+            return 1
+    else:
+        path = args[0]
+    ok, msg = install(path)
+    notify(ok, msg)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

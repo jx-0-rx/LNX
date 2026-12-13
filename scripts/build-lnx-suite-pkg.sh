@@ -8,7 +8,7 @@ OVERLAY="$REPO/iso/lnx-os/airootfs"
 BUILD=/home/lnx/build/lnx-pkgs
 OUT=/home/lnx/repo
 VER=0.3
-REL=1
+REL=2
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "Ejecutar como root."
@@ -24,18 +24,20 @@ mkdir -p "$BUILD" "$OUT"
 F="$BUILD/lnx-suite/files"
 
 echo "==> Copiando archivos de lnx-suite"
-for bin in lnx lnx-store lnx-migrate lnx-look lnx-look-gui lnx-android-setup lnx-cmd lnx-msstore lnx-branding-apply gnome-tour; do
+for bin in lnx lnx-store lnx-migrate lnx-look lnx-look-gui lnx-android-setup lnx-cmd lnx-msstore lnx-branding-apply gnome-tour lnx-apk lnx-drivers lnx-game lnx-wheels lnx-security; do
     install -Dm755 "$OVERLAY/usr/local/bin/$bin" "$F/usr/local/bin/$bin"
 done
-for desk in lnx-shell os.lnx.Store lnx-migrate lnx-look lnx-cmd lnx-msstore lnx-android-setup; do
+for desk in lnx-shell os.lnx.Store lnx-migrate lnx-look lnx-cmd lnx-msstore lnx-msstore-handler lnx-android-setup lnx-apk lnx-apk-handler; do
     install -Dm644 "$OVERLAY/usr/share/applications/$desk.desktop" "$F/usr/share/applications/$desk.desktop"
 done
-mkdir -p "$F/usr/share/icons" "$F/usr/share/pixmaps" "$F/usr/share/backgrounds/lnx" "$F/usr/share/plymouth/themes" "$F/usr/share/lnx"
+mkdir -p "$F/usr/share/icons" "$F/usr/share/pixmaps" "$F/usr/share/backgrounds/lnx" "$F/usr/share/plymouth/themes" "$F/usr/share/lnx" "$F/usr/share/mime"
 cp -a "$OVERLAY/usr/share/icons/." "$F/usr/share/icons/"
 cp -a "$OVERLAY/usr/share/pixmaps/"lnx-* "$F/usr/share/pixmaps/"
 cp -a "$OVERLAY/usr/share/backgrounds/lnx/." "$F/usr/share/backgrounds/lnx/"
 cp -a "$OVERLAY/usr/share/lnx/." "$F/usr/share/lnx/"
+cp -a "$OVERLAY/usr/share/mime/." "$F/usr/share/mime/"
 cp -a "$OVERLAY/usr/share/plymouth/themes/lnx" "$F/usr/share/plymouth/themes/"
+install -Dm644 "$OVERLAY/etc/gamemode.ini" "$F/etc/gamemode.ini"
 install -Dm644 "$OVERLAY/etc/dconf/profile/gdm" "$F/etc/dconf/profile/gdm"
 install -Dm644 "$OVERLAY/etc/dconf/db/gdm.d/00-lnx" "$F/etc/dconf/db/gdm.d/00-lnx"
 install -Dm644 "$OVERLAY/etc/pacman.d/hooks/90-lnx-branding.hook" "$F/etc/pacman.d/hooks/90-lnx-branding.hook"
@@ -44,6 +46,7 @@ install -Dm644 "$OVERLAY/etc/dconf/db/local.d/00-lnx" "$F/etc/dconf/db/local.d/0
 install -Dm644 "$OVERLAY/etc/dconf/profile/user" "$F/etc/dconf/profile/user"
 install -Dm644 "$OVERLAY/etc/systemd/system/lnx-flathub.service" "$F/etc/systemd/system/lnx-flathub.service"
 install -Dm644 "$OVERLAY/etc/systemd/system/waydroid-container.service.d/binder.conf" "$F/etc/systemd/system/waydroid-container.service.d/binder.conf"
+install -Dm644 "$OVERLAY/etc/xdg/mimeapps.list" "$F/etc/xdg/mimeapps.list"
 
 chown -R lnx:lnx "$F"
 
@@ -65,6 +68,11 @@ z /usr/local/bin/lnx-look-gui 0755 root root -
 z /usr/local/bin/lnx-android-setup 0755 root root -
 z /usr/local/bin/lnx-cmd 0755 root root -
 z /usr/local/bin/lnx-msstore 0755 root root -
+z /usr/local/bin/lnx-apk 0755 root root -
+z /usr/local/bin/lnx-drivers 0755 root root -
+z /usr/local/bin/lnx-game 0755 root root -
+z /usr/local/bin/lnx-wheels 0755 root root -
+z /usr/local/bin/lnx-security 0755 root root -
 z /usr/local/bin/lnx-branding-apply 0755 root root -
 z /usr/local/bin/gnome-tour 0755 root root -
 L+ /usr/bin/gnome-tour - - - - /usr/local/bin/gnome-tour
@@ -77,6 +85,7 @@ post_install() {
     /usr/local/bin/lnx-branding-apply --quiet 2>/dev/null || true
     systemctl enable lnx-flathub.service 2>/dev/null || true
     update-desktop-database -q /usr/share/applications 2>/dev/null || true
+    update-mime-database /usr/share/mime 2>/dev/null || true
     ln -sf /usr/local/bin/gnome-tour /usr/bin/gnome-tour 2>/dev/null || true
 }
 post_upgrade() { post_install; }
@@ -90,7 +99,7 @@ pkgdesc="LNX OS suite: Shell, Store, Migrate, branding and desktop defaults"
 arch=('any')
 url="https://lnx.os"
 license=('GPL-3.0-only')
-depends=('bash' 'coreutils' 'python' 'python-gobject' 'gtk4' 'libadwaita' 'flatpak' 'dconf' 'zenity' 'sudo' 'polkit' 'gnome-console' 'xdg-utils' 'plymouth' 'inter-font')
+depends=('bash' 'coreutils' 'python' 'python-gobject' 'gtk4' 'libadwaita' 'flatpak' 'dconf' 'zenity' 'sudo' 'polkit' 'gnome-console' 'xdg-utils' 'shared-mime-info' 'desktop-file-utils' 'plymouth' 'inter-font')
 optdepends=('paru-bin: proveedor de la comunidad' 'gnome-shell: escritorio GNOME' 'waydroid: Android' 'wine: aplicaciones Windows')
 install=lnx-suite.install
 backup=('etc/dconf/db/local.d/00-lnx' 'etc/dconf/db/gdm.d/00-lnx' 'etc/lnx-release')
@@ -133,12 +142,25 @@ depends=(
     'pipewire-pulse'
     'pipewire-alsa'
     'wireplumber'
+    'alsa-ucm-conf'
+    'sof-firmware'
+    'linux-firmware'
     'networkmanager'
     'bluez'
     'bluez-utils'
     'cups'
     'fwupd'
     'power-profiles-daemon'
+    'vulkan-radeon'
+    'vulkan-intel'
+    'lib32-vulkan-radeon'
+    'lib32-vulkan-intel'
+    'switcheroo-control'
+    'fprintd'
+    'joyutils'
+    'evtest'
+    'firewalld'
+    'arch-audit'
     'pciutils'
     'usbutils'
     'lm_sensors'

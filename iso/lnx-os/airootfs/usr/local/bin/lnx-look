@@ -32,7 +32,7 @@ apply_base() {
 
 windows_mode() {
     apply_base
-    gsettings set org.gnome.shell enabled-extensions "['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', 'appindicatorsupport@rgcjonas.gmail.com', 'ding@rastersoft.com']"
+    gsettings set org.gnome.shell enabled-extensions "['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', 'appindicatorsupport@rgcjonas.gmail.com', 'ding@rastersoft.com', 'blur-my-shell@aunetx', 'just-perfection-desktop@just-perfection']"
     gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:minimize,maximize,close'
     gsettings set org.gnome.shell.extensions.dash-to-panel panel-position 'BOTTOM'
     gsettings set org.gnome.shell.extensions.dash-to-panel panel-size 44
@@ -50,7 +50,7 @@ windows_mode() {
 
 macos_mode() {
     apply_base
-    gsettings set org.gnome.shell enabled-extensions "['dash-to-dock@micxgx.gmail.com', 'unite@hardpixel.eu', 'appindicatorsupport@rgcjonas.gmail.com']"
+    gsettings set org.gnome.shell enabled-extensions "['dash-to-dock@micxgx.gmail.com', 'unite@hardpixel.eu', 'appindicatorsupport@rgcjonas.gmail.com', 'blur-my-shell@aunetx', 'just-perfection-desktop@just-perfection']"
     gsettings set org.gnome.desktop.wm.preferences button-layout 'close,minimize,maximize:'
     gsettings set org.gnome.shell.extensions.dash-to-dock dock-position 'BOTTOM'
     gsettings set org.gnome.shell.extensions.dash-to-dock autohide true

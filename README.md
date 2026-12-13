@@ -13,14 +13,16 @@ Distro Linux **basada en Arch Linux** con GNOME, pensada para uso diario, gaming
 | Apps extra | AUR (builds en sandbox) + Flathub |
 | Escritorio | GNOME + GDM (Wayland) |
 | Gráficos | Mesa/RADV, Vulkan, VA-API |
-| Gaming | Steam, Lutris, GameMode, MangoHud, Goverlay |
-| Android | Waydroid + Play Store bajo demanda |
-| Windows | Wine/Proton + LNX CMD |
+| Gaming | Steam, Lutris, GameMode wrapper, MangoHud, Goverlay, drivers |
+| Android | Waydroid + Play Store bajo demanda; APK/XAPK/APKS |
+| Windows | Wine/Proton + LNX CMD; EXE/MSI/MSIX con prefijos por app |
+| Volantes | Logitech/Thrustmaster/Fanatec/Moza, Oversteer/Boxflat, FFB |
+| Seguridad | Firewalld, auditoría `lnx security`, plan Secure Boot/LUKS |
 | ISO | archiso + instalador archinstall (lnx-suite) |
 
 ## Ecosistema propio
 
-LNX Shell (gestión) · LNX CMD (compatibilidad `cmd.exe`) · LNX Store (tiendas unificadas) · LNX Migrate (migración desde Windows) · LNX Keys (atajos familiares) · botones clásicos · LNX Forge (después de la Fase 6).
+LNX Shell (gestión) · LNX CMD (compatibilidad `cmd.exe`) · LNX Store (tiendas unificadas) · LNX Migrate (migración desde Windows) · LNX Keys (atajos familiares) · botones clásicos · LNX Forge. Nuevos: `lnx-drivers`, `lnx-game`, `lnx-wheels`, `lnx-apk`, `lnx-msstore`, `lnx-security`.
 
 ## Estado
 
@@ -32,7 +34,7 @@ LNX Shell (gestión) · LNX CMD (compatibilidad `cmd.exe`) · LNX Store (tiendas
 - [x] **Fase 5** — LNX Suite (Store, Shell, Migrate) + repo `lnx-suite`/`lnx-meta`
 - [x] **Fase 6** — Producto 0.1 (ISO + instalador archinstall + QA QEMU)
 - [x] **Fase 6.5** — Identidad LNX 0.3 «Nova» (branding, Store universal, UI)
-- [ ] **Fase 7** — Madurez y matriz de hardware
+- [ ] **Fase 7** — Madurez y matriz de hardware (auditoría 0.4 en curso)
 
 ## Estructura
 
@@ -60,3 +62,5 @@ build/      Logs de build (ignorado)
 - [LNX Store universal 0.3](docs/13-lnx-store.md)
 - [Notas de LNX OS 0.3 «Nova»](docs/14-release-0.3.md)
 - [QA de LNX OS 0.3](docs/15-qa-0.3.md)
+- [Auditoría técnica 0.3 → 0.4](docs/16-auditoria-0.4.md)
+- [Guía de seguridad](docs/17-seguridad.md)

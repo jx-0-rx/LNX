@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar aplicación Windows
+Comment=Ejecuta un instalador .exe, .msi, .msix o .appx con Wine
+Exec=lnx-msstore install %f
+Icon=lnx-msstore
+Terminal=false
+NoDisplay=true
+MimeType=application/x-msdownload;application/x-msi;application/vnd.ms-appx;
+Categories=System;

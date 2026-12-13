@@ -22,10 +22,11 @@ from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("Pango", "1.0")
-from gi.repository import Gtk, Adw, GLib, GdkPixbuf, Gio, Pango
+from gi.repository import Gtk, Adw, GLib, Gdk, GdkPixbuf, Gio, Pango
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -52,6 +53,46 @@ PROVIDERS = {
     "windows": {"name": "Windows", "short": "WINDOWS", "color": "#0078d4", "initial": "W"},
 }
 PROVIDER_ORDER = ["system", "flatpak", "aur", "steam", "epic", "play", "windows"]
+
+# Iconos reales para las apps más comunes. Si el tema no los tiene, se usa
+# el degradado + inicial como fallback.
+ICON_MAP = {
+    "firefox": "firefox",
+    "gimp": "gimp",
+    "vlc": "vlc",
+    "obs-studio": "obs",
+    "blender": "blender",
+    "kdenlive": "kdenlive",
+    "libreoffice-fresh": "libreoffice-startcenter",
+    "thunderbird": "thunderbird",
+    "telegram-desktop": "telegram",
+    "discord": "discord",
+    "spotify": "spotify",
+    "steam": "steam",
+    "lutris": "lutris",
+    "code": "code",
+    "visual-studio-code-bin": "visual-studio-code",
+    "com.spotify.Client": "spotify",
+    "com.discordapp.Discord": "discord",
+    "org.telegram.desktop": "telegram",
+    "com.obsproject.Studio": "obs",
+    "org.blender.Blender": "blender",
+    "com.valvesoftware.Steam": "steam",
+    "net.lutris.Lutris": "lutris",
+    "com.heroicgameslauncher.hgl": "heroic",
+    "com.usebottles.bottles": "bottles",
+    "com.github.tchx84.Flatseal": "flatseal",
+    "io.github.berarma.Oversteer": "oversteer",
+    "io.github.lawstorant.boxflat": "boxflat",
+    "com.spotify.music": "spotify",
+    "com.whatsapp": "whatsapp",
+    "com.instagram.android": "instagram",
+    "com.google.android.youtube": "youtube",
+    "com.discord": "discord",
+    "org.telegram.messenger": "telegram",
+    "com.netflix.mediaclient": "netflix",
+    "com.android.chrome": "google-chrome",
+}
 
 
 def load_config():
@@ -364,8 +405,9 @@ def play_search_item(query):
 
 
 WINDOWS_ITEMS = [
+    ("install_windows", "Instalar EXE/MSI", "Elige un .exe, .msi, .msix o .appx y ejecútalo con Wine"),
     ("run_cmd", "LNX CMD", "Símbolo del sistema compatible con cmd.exe"),
-    ("run_msstore", "LNX MS Store", "Instala paquetes MSIX/AppX/MSI locales con Wine"),
+    ("run_msstore", "LNX MS Store", "Gestiona apps Windows instaladas en prefijos Wine"),
     ("open_bottles", "Bottles", "Ejecuta aplicaciones de Windows con Wine"),
     ("run_winecfg", "Configuración de Wine", "Configura prefijos y versiones de Wine"),
 ]
@@ -404,6 +446,9 @@ def install_system(pkg):
 def install_flatpak(app_id, remote="flathub"):
     if not cmd("flatpak"):
         return False, "Flatpak no instalado"
+    if remote == "flathub":
+        run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub",
+             "https://flathub.org/repo/flathub.flatpakrepo"], timeout=120)
     command = ["flatpak", "install", "--user", "-y", "--noninteractive"]
     if remote:
         command.append(remote)
@@ -504,6 +549,18 @@ def start_android_assistant():
 
 
 def install_apk(path):
+    if not path:
+        return False, "No se seleccionó ningún APK"
+    if not Path(path).is_file():
+        return False, f"No se encuentra el archivo: {Path(path).name}"
+    if not cmd("waydroid") or not Path("/var/lib/waydroid/waydroid.cfg").exists():
+        return False, "Android no está inicializado. Abre «Configurar Android»."
+    if cmd("lnx-apk"):
+        r = run(["lnx-apk", path], timeout=1200)
+        if r is not None and r.returncode == 0:
+            return True, "APK instalado"
+        detail = ((r.stderr or "") + (r.stdout or "")).strip()[-300:]
+        return False, detail or "No se pudo instalar el APK"
     r = run(["waydroid", "app", "install", path], timeout=600)
     if r is not None and r.returncode == 0:
         return True, "APK instalado"
@@ -520,7 +577,7 @@ def run_lnx_cmd():
 
 def run_msstore():
     if cmd("kgx"):
-        subprocess.Popen(["kgx", "--", "lnx-msstore"])
+        subprocess.Popen(["kgx", "--", "lnx-msstore", "list"])
     return True, "LNX MS Store abierto"
 
 
@@ -577,6 +634,8 @@ def perform_action(item):
 
 
 def action_label(item):
+    if item.get("action") == "install_windows":
+        return "Elegir archivo"
     if item.get("action") == "play_search":
         return "Buscar en Play Store"
     if item.get("action") == "config_play":
@@ -671,16 +730,41 @@ def provider_art(key):
     return box
 
 
+def icon_name_for(item):
+    for key in (item.get("id"), (item.get("name") or "").lower()):
+        if key in ICON_MAP:
+            return ICON_MAP[key]
+    return None
+
+
+def icon_available(name):
+    try:
+        display = Gdk.Display.get_default()
+        if display is None:
+            return False
+        return Gtk.IconTheme.get_for_display(display).has_icon(name)
+    except Exception:
+        return False
+
+
 def card_art(item, width=250, height=130):
     overlay = Gtk.Overlay()
     placeholder = Gtk.Box()
     placeholder.set_size_request(width, height)
     placeholder.add_css_class("card-art")
     placeholder.add_css_class("art-" + item["provider"])
-    initial = label(item["name"][:1].upper() or "?", "art-initial", xalign=0.5)
-    initial.set_halign(Gtk.Align.CENTER)
-    initial.set_valign(Gtk.Align.CENTER)
-    placeholder.append(initial)
+    icon = icon_name_for(item)
+    if icon and icon_available(icon):
+        image = Gtk.Image.new_from_icon_name(icon)
+        image.set_pixel_size(96 if width >= 400 else 56)
+        image.set_halign(Gtk.Align.CENTER)
+        image.set_valign(Gtk.Align.CENTER)
+        placeholder.append(image)
+    else:
+        initial = label(item["name"][:1].upper() or "?", "art-initial", xalign=0.5)
+        initial.set_halign(Gtk.Align.CENTER)
+        initial.set_valign(Gtk.Align.CENTER)
+        placeholder.append(initial)
     overlay.set_child(placeholder)
     if item.get("image"):
         picture = Gtk.Picture()
@@ -802,6 +886,54 @@ class ProviderTile(Gtk.Box):
             self.append(switch)
 
 
+def details_info(item):
+    provider = item.get("provider")
+    info = []
+    if provider == "system":
+        pkg = item.get("id", "")
+        r = run(["pacman", "-Si", pkg], timeout=10)
+        if r is not None and r.returncode == 0:
+            fields = {}
+            for line in (r.stdout or "").splitlines():
+                if " : " in line:
+                    key, value = line.split(" : ", 1)
+                    fields[key.strip()] = value.strip()
+            for key, label_text in (
+                ("Repository", "Repositorio"),
+                ("Version", "Versión"),
+                ("Installed Size", "Tamaño instalado"),
+                ("Download Size", "Descarga"),
+                ("Licenses", "Licencia"),
+                ("URL", "Web"),
+            ):
+                if fields.get(key):
+                    info.append((label_text, fields[key]))
+        installed = run(["pacman", "-Q", pkg], timeout=8)
+        if installed is not None:
+            info.append(("Estado", "Instalado" if installed.returncode == 0 else "No instalado"))
+    elif provider == "flatpak":
+        app_id = item.get("id", "")
+        r = run(["flatpak", "info", app_id], timeout=15)
+        if r is not None and r.returncode == 0:
+            fields = {}
+            for line in (r.stdout or "").splitlines():
+                if ":" in line:
+                    key, value = line.split(":", 1)
+                    fields[key.strip().lower()] = value.strip()
+            for key, label_text in (
+                ("version", "Versión"),
+                ("origin", "Remoto"),
+                ("installed size", "Tamaño instalado"),
+                ("runtime", "Runtime"),
+            ):
+                if fields.get(key):
+                    info.append((label_text, fields[key]))
+            info.append(("Estado", "Instalado"))
+        else:
+            info.append(("Estado", "No instalado"))
+    return info
+
+
 class DetailsWindow(Gtk.Window):
     def __init__(self, parent, item):
         super().__init__(transient_for=parent, modal=True, title=item["name"])
@@ -826,6 +958,11 @@ class DetailsWindow(Gtk.Window):
             meta.append(label(item["price"], "price"))
         content.append(meta)
         content.append(label(item.get("desc") or "", "details-desc", wrap=True))
+        for label_text, value in details_info(item):
+            info_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            info_row.append(label(label_text + ":", "result-meta"))
+            info_row.append(label(value, "details-desc", wrap=True))
+            content.append(info_row)
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         main_action = Gtk.Button(label=action_label(item))
         main_action.add_css_class("suggested-action")
@@ -870,6 +1007,7 @@ class HomePage(Gtk.Box):
         self.steam_box = self.build_section("Ofertas en Steam", "Juegos destacados de la tienda de Steam", steam_action="Abrir Steam")
         self.epic_box = self.build_section("Gratis en Epic", "Juegos gratuitos de la semana · vía Heroic", steam_action="Abrir Heroic")
         self.build_play_section()
+        self.build_windows_section()
         self.build_featured_section()
         self.build_providers_section()
         threading.Thread(target=self.load_remote, daemon=True).start()
@@ -958,6 +1096,33 @@ class HomePage(Gtk.Box):
             row.append(StoreCard(item, self.window))
         section.append(hscroll(row))
         self.content.append(section)
+
+    def build_windows_section(self):
+        section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        section.append(label("Windows en LNX", "section-title"))
+        section.append(label("Instala .exe/.msi o abre las herramientas de compatibilidad", "section-sub"))
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        entries = [
+            ("install_windows", "Instalar EXE/MSI"),
+            ("run_cmd", "LNX CMD"),
+            ("run_msstore", "LNX MS Store"),
+            ("open_bottles", "Bottles"),
+            ("run_winecfg", "Winecfg"),
+        ]
+        for action, text in entries:
+            button = Gtk.Button(label=text)
+            if action == "install_windows":
+                button.add_css_class("suggested-action")
+            button.connect("clicked", self._windows_action, action, text)
+            row.append(button)
+        section.append(hscroll(row))
+        self.content.append(section)
+
+    def _windows_action(self, _button, action, text):
+        if action == "install_windows":
+            self.window.install_windows_dialog()
+            return
+        self.window.act(make_item("windows", action, text, action=action))
 
     def build_featured_section(self):
         section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -1400,6 +1565,9 @@ class StoreWindow(Adw.ApplicationWindow):
         DetailsWindow(self, item).present()
 
     def act(self, item):
+        if item.get("action") == "install_windows":
+            self.install_windows_dialog()
+            return
         toast(self, f"Procesando {item['name']}…")
         threading.Thread(target=self._act_worker, args=(item,), daemon=True).start()
 
@@ -1441,8 +1609,9 @@ class StoreWindow(Adw.ApplicationWindow):
         dialog = Gtk.FileDialog(title="Instalar APK en Android")
         filters = Gio.ListStore.new(Gtk.FileFilter)
         apk_filter = Gtk.FileFilter()
-        apk_filter.set_name("APK")
-        apk_filter.add_pattern("*.apk")
+        apk_filter.set_name("Android")
+        for pattern in ("*.apk", "*.xapk", "*.apkm", "*.apks"):
+            apk_filter.add_pattern(pattern)
         filters.append(apk_filter)
         dialog.set_filters(filters)
         dialog.open(self, None, self._on_apk_chosen)
@@ -1457,6 +1626,38 @@ class StoreWindow(Adw.ApplicationWindow):
             return
         self.act(make_item("play", "apk", Path(path).name, action="install_apk",
                            extra={"path": path}))
+
+    def install_windows_dialog(self):
+        dialog = Gtk.FileDialog(title="Instalar EXE/MSI/MSIX")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        win_filter = Gtk.FileFilter()
+        win_filter.set_name("Windows")
+        for pattern in ("*.exe", "*.msi", "*.msix", "*.appx"):
+            win_filter.add_pattern(pattern)
+        filters.append(win_filter)
+        dialog.set_filters(filters)
+        dialog.open(self, None, self._on_windows_chosen)
+
+    def _on_windows_chosen(self, dialog, result):
+        try:
+            selected = dialog.open_finish(result)
+        except Exception:
+            return
+        path = selected.get_path() if selected is not None else None
+        if not path:
+            return
+        toast(self, f"Abriendo {Path(path).name} con Wine…")
+
+        def worker():
+            r = run(["lnx-msstore", "install", path], timeout=1800)
+            if r is not None and r.returncode == 0:
+                msg = "Instalador preparado; revisa el menú de aplicaciones"
+            else:
+                detail = ((r.stderr or "") + (r.stdout or "")).strip()[-250:] if r else "Wine no disponible"
+                msg = detail or "No se pudo ejecutar el instalador"
+            GLib.idle_add(toast, self, msg)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def add_store_dialog(self):
         dialog = Adw.MessageDialog(transient_for=self, heading="Añadir tienda Flatpak",

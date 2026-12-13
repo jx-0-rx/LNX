@@ -66,10 +66,21 @@ dconf update 2>/dev/null || true
 systemctl enable gdm NetworkManager bluetooth fstrim.timer lnx-flathub.service 2>/dev/null || true
 systemctl set-default graphical.target 2>/dev/null || true
 
+# Firewall por defecto: entrada bloqueada, salida permitida.
+if command -v firewall-offline-cmd >/dev/null 2>&1; then
+    systemctl enable firewalld 2>/dev/null || true
+    firewall-offline-cmd --set-default-zone=public 2>/dev/null || true
+fi
+
 # Grupos del usuario principal para vídeo/audio/input/Android
 PRIMARY_USER=$(awk -F: '$3 >= 1000 && $3 < 65534 {print $1; exit}' /etc/passwd || true)
 if [ -n "${PRIMARY_USER:-}" ]; then
     usermod -aG wheel,video,audio,input,render,rfkill "$PRIMARY_USER" 2>/dev/null || true
+    for grp in adbusers games; do
+        if getent group "$grp" >/dev/null 2>&1; then
+            usermod -aG "$grp" "$PRIMARY_USER" 2>/dev/null || true
+        fi
+    done
     if [ -f /usr/share/pixmaps/lnx-avatar.png ]; then
         mkdir -p /var/lib/AccountsService/users
         AF=/var/lib/AccountsService/users/$PRIMARY_USER

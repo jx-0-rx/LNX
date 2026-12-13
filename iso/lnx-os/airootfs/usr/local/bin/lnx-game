@@ -1,0 +1,86 @@
+#!/bin/bash
+# LNX Game — lanza juegos con GameMode, MangoHud y perfil de rendimiento.
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+LNX Game
+
+Uso:
+  lnx-game run <comando>   Ejecuta con GameMode + MangoHud + rendimiento
+  lnx-game steam           Abre Steam con el entorno de juego
+  lnx-game status          Muestra gobernador, PPD, GPU y GameMode
+  lnx-game off             Restaura el perfil equilibrado
+
+Notas:
+  GameMode no hace overclock. Para exprimir la GPU usa además LACT/CoreCtrl,
+  curvas de ventilación y los límites de potencia de tu modelo.
+EOF
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+restore_ppd() {
+    if [ "${LNX_OLD_PPD:-}" = "performance" ]; then
+        powerprofilesctl set performance 2>/dev/null || true
+    elif [ "${LNX_OLD_PPD:-}" = "balanced" ]; then
+        powerprofilesctl set balanced 2>/dev/null || true
+    elif [ "${LNX_OLD_PPD:-}" = "power-saver" ]; then
+        powerprofilesctl set power-saver 2>/dev/null || true
+    fi
+}
+
+set_game_env() {
+    export MANGOHUD="${MANGOHUD:-1}"
+    export DXVK_STATE_CACHE="${DXVK_STATE_CACHE:-1}"
+    export DXVK_HUD="${DXVK_HUD:-fps,frame_times,gpu_load,gpu_temp,devinfo}"
+    export PROTON_ENABLE_NVAPI="${PROTON_ENABLE_NVAPI:-1}"
+    export WINE_FULLSCREEN_FSR="${WINE_FULLSCREEN_FSR:-1}"
+    export mesa_glthread="${mesa_glthread:-true}"
+    export RADV_PERFTEST="${RADV_PERFTEST:-gpl}"
+    export AMD_VULKAN_ICD="${AMD_VULKAN_ICD:-RADV}"
+    export __GL_SHADER_DISK_CACHE="${__GL_SHADER_DISK_CACHE:-1}"
+    export __GL_SHADER_DISK_CACHE_SKIP_CLEANUP="${__GL_SHADER_DISK_CACHE_SKIP_CLEANUP:-1}"
+}
+
+run_cmd() {
+    if [ $# -eq 0 ]; then
+        usage
+        exit 1
+    fi
+    LNX_OLD_PPD="$(powerprofilesctl get 2>/dev/null || true)"
+    trap restore_ppd EXIT INT TERM
+    powerprofilesctl set performance 2>/dev/null || true
+    set_game_env
+    if have gamemoderun; then
+        gamemoderun "$@"
+        exit $?
+    fi
+    echo "AVISO: gamemoderun no está instalado; ejecutando sin GameMode." >&2
+    "$@"
+    exit $?
+}
+
+status() {
+    echo "PPD:        $(powerprofilesctl get 2>/dev/null || echo n/d)"
+    echo "Governor:   $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo n/d)"
+    echo "GameMode:   $(have gamemoderun && echo instalado || echo no instalado)"
+    echo "MangoHud:   $(have mangohud && echo instalado || echo no instalado)"
+    if have nvidia-smi; then
+        echo "NVIDIA:"
+        nvidia-smi --query-gpu=name,driver_version,power.draw,power.limit,clocks.gr,temperature.gpu --format=csv,noheader 2>/dev/null || true
+    fi
+    if [ -f /sys/class/drm/card0/device/power_dpm_force_performance_level ]; then
+        echo "AMD GPU:    $(cat /sys/class/drm/card0/device/power_dpm_force_performance_level 2>/dev/null)"
+    fi
+    echo "Scheduler:  $(cat /sys/kernel/sched_ext/root/ops 2>/dev/null || echo n/d)"
+}
+
+case "${1:-status}" in
+    run) shift; run_cmd "$@" ;;
+    steam) run_cmd steam ;;
+    status) status ;;
+    off) powerprofilesctl set balanced 2>/dev/null || true; echo "Perfil equilibrado." ;;
+    -h|--help|help) usage ;;
+    *) usage; exit 1 ;;
+esac

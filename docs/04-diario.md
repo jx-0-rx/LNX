@@ -212,3 +212,20 @@ Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-ln
   Arch, wordmark del hero y gesto de fila que abría detalles al pulsar «Instalar».
 - Pendiente: rebuild final con los fixes, QA rápida del ISO y tag v0.3.
 - Detalle: [15-qa-0.3.md](15-qa-0.3.md).
+
+## 2026-12-13 — Auditoría 0.4: drivers, Windows, Android, GameMode y volantes
+
+- Detectado el fallo Vulkan/NVIDIA del destino limpio: `steam` satisfacía
+  `vulkan-driver` con `nvidia-utils` y no se instalaba el módulo de kernel.
+- Añadidos Vulkan AMD/Intel, firmware/audio, fprintd, switcheroo, firewalld y
+  grupos `adbusers` al destino.
+- Nuevos `lnx-drivers`, `lnx-apk`, `lnx-msstore` con `.exe/.msi`, `lnx-game`,
+  `lnx-wheels` y `lnx-security`; handlers MIME para `.exe/.msi/.apk`.
+- GameMode: `gamemode.ini`, wrapper `lnx-game` con PPD performance y variables
+  DXVK/MangoHud.
+- Volantes: detección, reglas udev `uaccess`, Oversteer/Boxflat y drivers DKMS
+  Logitech/Thrustmaster/Fanatec; Moza/Asetek/etc. por `hid-universal-pidff`.
+- Store: iconos reales básicos, metadatos (repo/tamaño/licencia/estado) y
+  “Instalar EXE/MSI”; Flatpak asegura remoto de usuario.
+- UI: habilitados Blur My Shell y Just Perfection.
+- Auditoría completa: [16-auditoria-0.4.md](16-auditoria-0.4.md).

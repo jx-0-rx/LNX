@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+# LNX Drivers — detecta GPU y ayuda a instalar drivers/firmware correctos.
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+AUTO = False
+
+
+def have(name):
+    return shutil.which(name) is not None
+
+
+def run(cmd, timeout=900, capture=True):
+    try:
+        return subprocess.run(cmd, text=True, capture_output=capture, timeout=timeout)
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return None
+
+
+def out(cmd):
+    r = run(cmd, timeout=30)
+    return (r.stdout or "").strip() if r else ""
+
+
+def root(cmd):
+    if os.geteuid() == 0:
+        return run(cmd, timeout=1800)
+    if run(["sudo", "-n", "true"], timeout=10) is not None:
+        if run(["sudo", "-n", "true"], timeout=10).returncode == 0:
+            return run(["sudo"] + cmd, timeout=1800)
+    if have("pkexec"):
+        return run(["pkexec"] + cmd, timeout=1800)
+    print("Necesitas privilegios (sudo/pkexec).", file=sys.stderr)
+    return None
+
+
+def gpu_info():
+    text = out(["lspci", "-nnk"])
+    blocks = []
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if re.search(r"(VGA compatible|3D controller|Display controller)", line, re.I):
+            block = [line]
+            j = i + 1
+            while j < len(lines) and not re.search(r"(VGA compatible|3D controller|Display controller)", lines[j], re.I):
+                if lines[j].startswith("\t") or lines[j].startswith(" "):
+                    block.append(lines[j])
+                    j += 1
+                else:
+                    break
+            blocks.append("\n".join(block))
+    return blocks
+
+
+def vendor():
+    text = out(["lspci", "-nn"])
+    if re.search(r"\[10de:", text):
+        return "nvidia"
+    if re.search(r"\[1002:", text):
+        return "amd"
+    if re.search(r"\[8086:", text):
+        return "intel"
+    return "unknown"
+
+
+def status():
+    print("GPU detectada:")
+    for block in gpu_info() or ["No se pudo leer lspci"]:
+        print(block)
+    print("\nMódulos de kernel:")
+    lsmod = out(["lsmod"])
+    for mod in ("nvidia", "nvidia_drm", "amdgpu", "i915", "xe", "nouveau"):
+        for line in lsmod.splitlines():
+            if line.startswith(mod + " "):
+                print("  " + line)
+                break
+    print("\nVulkan ICDs:")
+    icd = sorted(Path("/usr/share/vulkan/icd.d").glob("*.json")) if Path("/usr/share/vulkan/icd.d").is_dir() else []
+    print("\n".join("  " + p.name for p in icd) or "  Ninguno")
+    print("\nDKMS:")
+    print(out(["dkms", "status"]) or "  dkms no instalado")
+    print("\nFirmware con errores (dmesg):")
+    fw = out(["bash", "-c", "dmesg 2>/dev/null | grep -i 'firmware.*failed' | tail -8"])
+    print(fw or "  Sin errores visibles")
+    print("\nSecure Boot:")
+    print(out(["mokutil", "--sb-state"]) or "  mokutil no instalado")
+
+
+def install_nvidia():
+    print("\nNVIDIA detectada. Turing (RTX 20/GTX 16) y posteriores usan módulos abiertos.")
+    print("  1) nvidia-open-dkms (recomendado, Turing+)")
+    print("  2) nvidia-580xx-dkms (AUR, Maxwell/Pascal; archivos legacy)")
+    print("  3) cancelar")
+    choice = "1" if AUTO else (input("Elige [1]: ").strip() or "1")
+    if choice == "3":
+        return 1
+    if choice == "2":
+        print("Instala el driver legacy con: paru -S nvidia-580xx-dkms nvidia-580xx-utils lib32-nvidia-580xx-utils")
+        return 1
+    pkgs = ["nvidia-open-dkms", "nvidia-utils", "lib32-nvidia-utils", "nvidia-settings", "switcheroo-control"]
+    r = root(["pacman", "-S", "--needed", "--noconfirm"] + pkgs)
+    if r is None or r.returncode != 0:
+        print("No se pudieron instalar los paquetes NVIDIA.", file=sys.stderr)
+        return 1
+    root(["bash", "-c",
+          "printf 'options nvidia_drm modeset=1 fbdev=1\\n' > /etc/modprobe.d/nvidia.conf; "
+          "grep -q nvidia-drm.modeset /etc/kernel/cmdline 2>/dev/null || echo nvidia-drm.modeset=1 >> /etc/kernel/cmdline; "
+          "for f in /boot/loader/entries/*.conf; do grep -q nvidia-drm.modeset \"$f\" || sed -i 's/^options /options nvidia-drm.modeset=1 /' \"$f\"; done"])
+    root(["mkinitcpio", "-P"])
+    print("NVIDIA instalada. Reinicia y comprueba con: nvidia-smi")
+    return 0
+
+
+def install_amd():
+    pkgs = ["mesa", "vulkan-radeon", "lib32-mesa", "lib32-vulkan-radeon",
+            "libva-mesa-driver", "mesa-utils", "linux-firmware", "switcheroo-control"]
+    r = root(["pacman", "-S", "--needed", "--noconfirm"] + pkgs)
+    if r is None or r.returncode != 0:
+        print("No se pudieron instalar los paquetes AMD.", file=sys.stderr)
+        return 1
+    print("AMD/amdgpu listo. El driver va en el kernel; reinicia si actualizaste firmware.")
+    return 0
+
+
+def install_intel():
+    pkgs = ["mesa", "vulkan-intel", "lib32-mesa", "lib32-vulkan-intel",
+            "intel-media-driver", "libva-intel-driver", "linux-firmware",
+            "sof-firmware", "alsa-ucm-conf", "switcheroo-control"]
+    r = root(["pacman", "-S", "--needed", "--noconfirm"] + pkgs)
+    if r is None or r.returncode != 0:
+        print("No se pudieron instalar los paquetes Intel.", file=sys.stderr)
+        return 1
+    print("Intel listo. Si el audio no aparece, reinicia y revisa sof-firmware.")
+    return 0
+
+
+def install():
+    v = vendor()
+    print(f"Fabricante detectado: {v}")
+    if v == "nvidia":
+        return install_nvidia()
+    if v == "amd":
+        return install_amd()
+    if v == "intel":
+        return install_intel()
+    print("No se detectó una GPU conocida. Revisa «lnx drivers status».")
+    return 1
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] in ("status", "-s", "--status"):
+        status()
+        return 0
+    if args[0] in ("install", "-i", "--install"):
+        global AUTO
+        AUTO = "--yes" in args
+        if AUTO:
+            v = vendor()
+            if v == "nvidia":
+                return install_nvidia()
+            if v == "amd":
+                return install_amd()
+            if v == "intel":
+                return install_intel()
+            return 1
+        return install()
+    print("Uso: lnx-drivers [status|install]")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

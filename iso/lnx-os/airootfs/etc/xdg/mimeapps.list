@@ -1,0 +1,5 @@
+[Default Applications]
+application/vnd.android.package-archive=lnx-apk-handler.desktop
+application/x-msdownload=lnx-msstore-handler.desktop
+application/x-msi=lnx-msstore-handler.desktop
+application/vnd.ms-appx=lnx-msstore-handler.desktop

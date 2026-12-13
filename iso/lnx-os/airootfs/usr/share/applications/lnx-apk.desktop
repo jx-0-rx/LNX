@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar APK en LNX
+Comment=Instala APK, XAPK, APKM o APKS en Waydroid
+Exec=lnx-apk --gui
+Icon=lnx-android
+Terminal=false
+Categories=Utility;PackageManager;
+Keywords=apk;android;waydroid;play;

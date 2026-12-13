@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+# LNX Wheels — detecta y prepara volantes/pedales en Linux.
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+VENDORS = {
+    "046d": ("Logitech", "G29/G27/DFGT: new-lg4ff; G920/G923: driver stock hid-logitech-hidpp"),
+    "044f": ("Thrustmaster", "T300/T248/TS-XW: hid-tmff2"),
+    "0eb7": ("Fanatec", "CSL/ClubSport: hid-fanatecff"),
+    "346e": ("Moza", "R5/R9/R12: hid-universal-pidff en kernel 6.15+; Boxflat"),
+    "2433": ("Asetek", "hid-universal-pidff en kernel 6.15+"),
+    "0483": ("Simagic", "hid-universal-pidff si el kernel lo soporta"),
+    "11ff": ("PXN", "hid-universal-pidff si el kernel lo soporta"),
+    "357d": ("Cammus", "hid-universal-pidff si el kernel lo soporta"),
+}
+
+FLATPAK_REMOTE = "https://flathub.org/repo/flathub.flatpakrepo"
+
+
+def have(name):
+    return shutil.which(name) is not None
+
+
+def run(cmd, timeout=1800):
+    try:
+        return subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return None
+
+
+def out(cmd):
+    r = run(cmd, timeout=30)
+    return (r.stdout or "").strip() if r else ""
+
+
+def root(cmd):
+    if os.geteuid() == 0:
+        return run(cmd)
+    if have("sudo") and run(["sudo", "-n", "true"], timeout=10) is not None:
+        if run(["sudo", "-n", "true"], timeout=10).returncode == 0:
+            return run(["sudo"] + cmd)
+    if have("pkexec"):
+        return run(["pkexec"] + cmd)
+    return None
+
+
+def detect():
+    text = out(["lsusb"])
+    found = []
+    for vid, (name, note) in VENDORS.items():
+        for line in text.splitlines():
+            if f"ID {vid}:" in line.lower():
+                found.append((name, vid, line.strip(), note))
+                break
+    return found
+
+
+def status():
+    print("Dispositivos de volante/pedales detectados:")
+    devices = detect()
+    if not devices:
+        print("  No se detectó ningún volante por USB.")
+        print("  Conecta el volante y revisa: lsusb; dmesg -w; evtest")
+    for name, vid, line, note in devices:
+        print(f"  {name} [{vid}]")
+        print(f"    {line}")
+        print(f"    {note}")
+    print("\nDispositivos de entrada:")
+    for path in sorted(Path("/dev/input/by-id").glob("*")):
+        print("  " + path.name)
+    print("\nHerramientas:")
+    for tool in ("evtest", "ffcfstress", "jstest", "oversteer", "boxflat"):
+        print(f"  {tool}: {'sí' if have(tool) else 'no'}")
+    print("\nKernel:")
+    print("  " + (out(["uname", "-r"]) or "n/d"))
+    print("\nRecomendación: lnx wheels install")
+
+
+def install_flatpak_tools():
+    if not have("flatpak"):
+        print("Flatpak no está instalado.")
+        return
+    run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub", FLATPAK_REMOTE], timeout=120)
+    run(["flatpak", "install", "--user", "-y", "--noninteractive", "flathub",
+         "io.github.berarma.Oversteer", "io.github.lawstorant.boxflat"])
+
+
+def install_udev():
+    rules = """# LNX Wheels: acceso de usuario a volantes/pedales
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="046d", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="044f", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0eb7", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="346e", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="2433", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0483", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="11ff", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="357d", TAG+="uaccess"
+SUBSYSTEM=="input", ATTRS{idVendor}=="046d", TAG+="uaccess"
+SUBSYSTEM=="input", ATTRS{idVendor}=="044f", TAG+="uaccess"
+SUBSYSTEM=="input", ATTRS{idVendor}=="0eb7", TAG+="uaccess"
+SUBSYSTEM=="input", ATTRS{idVendor}=="346e", TAG+="uaccess"
+"""
+    path = Path("/etc/udev/rules.d/99-lnx-wheels.rules")
+    r = root(["bash", "-c", f"cat > {path} <<'EOF'\n{rules}EOF\nudevadm control --reload-rules"])
+    return r is not None and r.returncode == 0
+
+
+def install_dkms(pkg):
+    if not have("paru"):
+        print(f"Instala el driver AUR con: paru -S {pkg}")
+        return False
+    r = run(["paru", "-S", "--needed", "--noconfirm", pkg])
+    if r is not None and r.returncode == 0:
+        print(f"Instalado {pkg}.")
+        return True
+    print(f"No se pudo instalar {pkg}. Revisa la terminal.")
+    return False
+
+
+def install():
+    print("LNX Wheels — selecciona tu volante:")
+    print("  1) Logitech G29/G27/DFGT (new-lg4ff + Oversteer)")
+    print("  2) Logitech G920/G923 (driver stock + Oversteer)")
+    print("  3) Thrustmaster (hid-tmff2 + Oversteer)")
+    print("  4) Fanatec (hid-fanatecff + Boxflat)")
+    print("  5) Moza/Asetek/Cammus/PXN/Simagic (mainline + Boxflat/Oversteer)")
+    print("  6) Solo herramientas y reglas udev")
+    choice = input("Opción [1]: ").strip() or "1"
+
+    root(["pacman", "-S", "--needed", "--noconfirm", "joyutils", "evtest"])
+    install_udev()
+    install_flatpak_tools()
+
+    if choice == "1":
+        install_dkms("new-lg4ff-dkms-git")
+    elif choice == "2":
+        print("G920/G923 usan hid-logitech-hidpp; no instales new-lg4ff.")
+    elif choice == "3":
+        install_dkms("hid-tmff2-dkms-git")
+    elif choice == "4":
+        install_dkms("hid-fanatecff-dkms")
+    elif choice == "5":
+        kernel = out(["uname", "-r"])
+        print(f"Kernel actual: {kernel}. Se recomienda 6.15+ para hid-universal-pidff.")
+    print("Reinicia o reconecta el volante. Prueba: evtest, ffcfstress, jstest-gtk.")
+    return 0
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] in ("status", "-s", "--status"):
+        status()
+        return 0
+    if args[0] in ("install", "-i", "--install"):
+        return install()
+    print("Uso: lnx-wheels [status|install]")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

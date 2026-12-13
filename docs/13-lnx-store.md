@@ -23,6 +23,8 @@ Una sola tienda para todo el ecosistema LNX OS:
 - Página **Tiendas** con estado de cada proveedor, switches para activar/desactivar
   y botones para **añadir un remoto Flatpak** o **instalar un APK**.
 - Detalle de cada app/juego con carátula, descripción, precio y acciones.
+- Iconos reales para las apps comunes (AppStream/Flatpak/Papirus) con fallback al
+  degradado + inicial; ficha con repo, versión, tamaño, licencia/web y estado instalado.
 - **Biblioteca** con apps Flatpak instaladas y juegos de Steam del equipo.
 
 ## Play Store en LNX
@@ -32,12 +34,26 @@ Una sola tienda para todo el ecosistema LNX OS:
   `market://search?q=...` en Android.
 - **Abrir app**: `market://details?id=<paquete>` para las apps destacadas.
 - **Instalar APK**: selector de archivos y `waydroid app install`.
+- **APK divididos**: `lnx-apk` acepta `.apk`, `.xapk`, `.apkm` y `.apks`;
+  extrae base + splits y usa `adb install-multiple` contra Waydroid. Si la sesión
+  está detenida, la inicia. Los OBB se copian a `Android/obb` cuando `aapt` está
+  disponible.
 - Si Android no está inicializado, la Store ofrece abrir el asistente
   **Configurar Android** (`lnx-android-setup`), que instala la imagen AOSP o GApps/Play.
 
 > Google no ofrece una API pública de catálogo/instalación de Play Store para Linux.
 > La integración lanza la Play Store real en Waydroid y usa deep links; la instalación
 > y la cuenta de Google se gestionan dentro de Android.
+
+## Windows: EXE/MSI
+
+- La home incluye **Windows en LNX** con “Instalar EXE/MSI”, LNX CMD, LNX MS Store,
+  Bottles y Winecfg.
+- El selector acepta `.exe`, `.msi`, `.msix` y `.appx`; `lnx-msstore` crea un
+  prefijo Wine por aplicación, ejecuta el instalador y detecta el ejecutable final.
+- `.msi` se instala con `wine msiexec /i` (no solo se extrae).
+- Hay handlers MIME para abrir estos archivos desde Nautilus.
+- Aviso: no es un sandbox; para software no confiable usa Bottles Flatpak o una VM.
 
 ## Epic y Heroic
 
@@ -62,7 +78,8 @@ Una sola tienda para todo el ecosistema LNX OS:
   instalación de `cowsay` desde la Store; diálogo de añadir tienda Flatpak;
   página Tiendas con estados (Sistema/Flatpak/Comunidad/Steam listos,
   Epic/Heroic no instalado, Play Android no inicializado, Windows Wine/LNX CMD).
-- Instalado: pendiente de la QA final de la ISO 0.3.
+- Instalado: QA final 0.3 superada (GDM, hero, búsqueda, Tiendas, instalación con
+  polkit). Los añadidos `.exe/.msi`, APK divididos, iconos y metadatos son 0.4.
 
 ## Límites
 

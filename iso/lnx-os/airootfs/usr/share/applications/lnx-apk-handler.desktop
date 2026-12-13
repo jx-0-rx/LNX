@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar APK en LNX
+Comment=Instala un paquete Android en Waydroid
+Exec=lnx-apk %f
+Icon=lnx-android
+Terminal=false
+NoDisplay=true
+MimeType=application/vnd.android.package-archive;
+Categories=Utility;

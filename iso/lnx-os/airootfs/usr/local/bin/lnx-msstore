@@ -1,32 +1,157 @@
 #!/usr/bin/env python3
-# LNX MS Store (experimental) — instala paquetes MSIX/AppX/MSI locales en un prefijo Wine.
-# No descarga apps de Microsoft Store ni soporta UWP; solo empaqueta Win32/MSIX compatibles.
+# LNX MS Store (experimental) — ejecuta instaladores Windows en prefijos Wine.
+# Soporta .exe, .msi, .msix y .appx. No descarga apps de Microsoft Store ni UWP.
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path
 
-BASE = os.path.expanduser("~/.local/share/lnx/msstore")
-PREFIX = os.path.expanduser("~/.wine-msstore")
+BASE = Path.home() / ".local/share/lnx/msstore"
+PREFIXES = Path.home() / ".local/share/lnx/wine"
+APPS = Path.home() / ".local/share/applications"
+WINEXE = ("uninstall", "unins", "setup", "install", "update", "crash", "report")
+
+
+def have(name):
+    return shutil.which(name) is not None
+
+
+def run(cmd, env=None, timeout=None):
+    try:
+        return subprocess.run(cmd, text=True, capture_output=True,
+                              env=env, timeout=timeout)
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return None
 
 
 def usage():
     print("""LNX MS Store (experimental)
 
 Uso:
-  lnx-msstore install <archivo.msix|.appx|.msi>
+  lnx-msstore install <archivo.exe|.msi|.msix|.appx>
+  lnx-msstore gui
   lnx-msstore list
   lnx-msstore run <nombre>
   lnx-msstore remove <nombre>
 
 Notas:
-  - Solo paquetes obtenidos legalmente por el usuario (apps gratuitas).
-  - No soporta apps UWP; compatibilidad Wine limitada.
-  - Prefijo Wine: ~/.wine-msstore
+  - Crea un prefijo Wine por aplicación en ~/.local/share/lnx/wine.
+  - No soporta apps UWP; la compatibilidad depende de Wine.
+  - No es un sandbox: usa Bottles/Flatpak o una VM para software no confiable.
 """)
+
+
+def safe_name(text):
+    return "".join(c if c.isalnum() or c in "-_." else "_" for c in text).strip("._") or "app"
+
+
+def wine_env(prefix):
+    env = os.environ.copy()
+    env["WINEPREFIX"] = str(prefix)
+    env["WINEDEBUG"] = env.get("WINEDEBUG", "-all")
+    return env
+
+
+def ensure_prefix(prefix):
+    prefix.mkdir(parents=True, exist_ok=True)
+    if (prefix / "system.reg").exists():
+        return True
+    r = run(["wineboot", "-u"], env=wine_env(prefix), timeout=600)
+    return r is not None and r.returncode == 0
+
+
+def detect_launch(prefix):
+    roots = [prefix / "drive_c/Program Files", prefix / "drive_c/Program Files (x86)"]
+    candidates = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for exe in root.rglob("*.exe"):
+            low = exe.name.lower()
+            if any(word in low for word in WINEXE):
+                continue
+            candidates.append(exe)
+    if not candidates:
+        return None
+    candidates.sort(key=lambda p: (len(p.parts), len(p.name)))
+    return str(candidates[0])
+
+
+def write_desktop(safe, display, launch):
+    APPS.mkdir(parents=True, exist_ok=True)
+    path = APPS / f"lnx-msstore-{safe}.desktop"
+    path.write_text(
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        f"Name={display}\n"
+        "Comment=Aplicación Windows ejecutada con Wine\n"
+        f"Exec=lnx-msstore run {safe}\n"
+        "Icon=wine\n"
+        "Terminal=false\n"
+        "Categories=Wine;\n",
+        encoding="utf-8",
+    )
+    chmod = run(["chmod", "644", str(path)], timeout=10)
+    del chmod
+
+
+def save_meta(safe, display, kind, launch, source, prefix):
+    dest = BASE / safe
+    dest.mkdir(parents=True, exist_ok=True)
+    meta = {
+        "name": safe,
+        "display": display,
+        "kind": kind,
+        "launch": launch,
+        "prefix": str(prefix),
+        "source": str(source),
+    }
+    (dest / ".lnx-msstore.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    write_desktop(safe, display, launch)
+    return dest
+
+
+def install_installer(pkg, kind):
+    if not have("wine"):
+        print("Wine no está instalado. Instálalo desde la Store.", file=sys.stderr)
+        return 1
+    pkg = Path(pkg).expanduser().resolve()
+    if not pkg.is_file():
+        print(f"No se encuentra el archivo: {pkg}", file=sys.stderr)
+        return 1
+    safe = safe_name(pkg.stem)
+    dest = BASE / safe
+    prefix = PREFIXES / safe
+    shutil.rmtree(dest, ignore_errors=True)
+    dest.mkdir(parents=True, exist_ok=True)
+    if not ensure_prefix(prefix):
+        print("No se pudo inicializar el prefijo Wine.", file=sys.stderr)
+        return 1
+    if kind == "msi":
+        cmd = ["wine", "msiexec", "/i", str(pkg)]
+    else:
+        cmd = ["wine", str(pkg)]
+    print(f"Ejecutando {pkg.name} en {prefix} …")
+    r = run(cmd, env=wine_env(prefix))
+    launch = detect_launch(prefix)
+    if launch is None:
+        # Portátil: conservar el ejecutable en la carpeta de la app.
+        portable = dest / pkg.name
+        shutil.copy2(pkg, portable)
+        launch = str(portable)
+        print("No se detectó una app instalada; se guardó el ejecutable portable.")
+    elif r is not None and r.returncode != 0:
+        print("Wine devolvió un error, pero se detectó una app instalada.", file=sys.stderr)
+    save_meta(safe, pkg.stem, kind, launch, pkg, prefix)
+    print(f"Preparado: {pkg.stem}")
+    print(f"  Prefijo: {prefix}")
+    print(f"  Lanzar:  lnx-msstore run {safe}")
+    return 0
 
 
 def find_manifest(root):
@@ -40,94 +165,96 @@ def find_manifest(root):
 def parse_manifest(path):
     name, exe = None, None
     try:
-        tree = ET.parse(path)
-        root = tree.getroot()
+        root = ET.parse(path).getroot()
         for el in root.iter():
             tag = el.tag.split("}")[-1].lower()
-            if tag == "identity" and name is None:
-                name = el.attrib.get("Name")
             attrs = {k.lower(): v for k, v in el.attrib.items()}
+            if tag == "identity" and name is None:
+                name = attrs.get("name")
             if "executable" in attrs and exe is None:
                 exe = attrs["executable"]
-            if tag == "visualelements" and name in (None, "") and attrs.get("displayname"):
+            if tag == "visualelements" and not name and attrs.get("displayname"):
                 name = attrs["displayname"]
-            if tag == "application" and name is None and attrs.get("id"):
+            if tag == "application" and not name and attrs.get("id"):
                 name = attrs["id"]
     except Exception:
         pass
     return name, exe
 
 
-def install(pkg):
-    if not os.path.isfile(pkg):
-        print("No se encuentra el archivo.", file=sys.stderr)
+def install_msix(pkg):
+    pkg = Path(pkg).expanduser().resolve()
+    if not pkg.is_file():
+        print(f"No se encuentra el archivo: {pkg}", file=sys.stderr)
         return 1
-    os.makedirs(BASE, exist_ok=True)
-    lower = pkg.lower()
-    tmp = os.path.join(BASE, ".tmp-extract")
+    if not have("wine"):
+        print("Wine no está instalado.", file=sys.stderr)
+        return 1
+    safe = safe_name(pkg.stem)
+    dest = BASE / safe
+    prefix = PREFIXES / safe
+    tmp = BASE / ".tmp-extract"
     shutil.rmtree(tmp, ignore_errors=True)
-    os.makedirs(tmp)
-
-    if lower.endswith((".msix", ".appx", ".zip")):
-        try:
-            with zipfile.ZipFile(pkg) as z:
-                z.extractall(tmp)
-        except zipfile.BadZipFile:
-            print("El paquete no es un ZIP/MSIX válido.", file=sys.stderr)
-            return 1
-    elif lower.endswith(".msi"):
-        if not shutil.which("msiextract"):
-            print("Falta msitools (msiextract) para instalar MSI.", file=sys.stderr)
-            return 1
-        subprocess.run(["msiextract", "-C", tmp, pkg], check=False)
-    else:
-        print("Formato no soportado. Usa .msix, .appx o .msi.", file=sys.stderr)
+    tmp.mkdir(parents=True)
+    try:
+        with zipfile.ZipFile(pkg) as z:
+            z.extractall(tmp)
+    except zipfile.BadZipFile:
+        print("El paquete no es un ZIP/MSIX válido.", file=sys.stderr)
         return 1
-
     manifest = find_manifest(tmp)
     name, exe = parse_manifest(manifest) if manifest else (None, None)
-    if not name:
-        name = os.path.splitext(os.path.basename(pkg))[0]
-    safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in name)
-    dest = os.path.join(BASE, safe)
+    display = name or pkg.stem
     shutil.rmtree(dest, ignore_errors=True)
-    shutil.move(tmp, dest)
-
+    shutil.move(str(tmp), str(dest))
+    if not ensure_prefix(prefix):
+        print("No se pudo inicializar el prefijo Wine.", file=sys.stderr)
+        return 1
     if exe:
-        exe_path = os.path.join(dest, exe.replace("\\", os.sep))
-        if not os.path.isfile(exe_path):
+        exe_path = dest / exe.replace("\\", "/")
+        if not exe_path.is_file():
             exe = None
     if not exe:
-        for dirpath, _, files in os.walk(dest):
-            for f in files:
-                if f.lower().endswith(".exe"):
-                    exe_path = os.path.join(dirpath, f)
-                    exe = os.path.relpath(exe_path, dest)
-                    break
-            if exe:
-                break
-
-    meta = {"name": safe, "display": name, "executable": exe, "source": os.path.abspath(pkg)}
-    with open(os.path.join(dest, ".lnx-msstore.json"), "w") as f:
-        json.dump(meta, f, indent=2)
-    print(f"Instalado: {name}")
+        for found in dest.rglob("*.exe"):
+            exe_path = found
+            exe = str(found.relative_to(dest))
+            break
+    if exe:
+        launch = str(exe_path)
+    else:
+        launch = None
+        print("No se detectó ejecutable en el paquete.", file=sys.stderr)
+    save_meta(safe, display, "msix", launch, pkg, prefix)
+    print(f"Instalado: {display}")
     print(f"  Directorio: {dest}")
-    print(f"  Ejecutable: {exe or '(no detectado)'}")
+    print(f"  Ejecutable: {launch or '(no detectado)'}")
     print(f"Ejecuta: lnx-msstore run {safe}")
     return 0
 
 
+def install(pkg):
+    lower = str(pkg).lower()
+    if lower.endswith(".msi"):
+        return install_installer(pkg, "msi")
+    if lower.endswith(".exe"):
+        return install_installer(pkg, "exe")
+    if lower.endswith((".msix", ".appx", ".zip")):
+        return install_msix(pkg)
+    print("Formato no soportado. Usa .exe, .msi, .msix o .appx.", file=sys.stderr)
+    return 1
+
+
 def list_apps():
-    if not os.path.isdir(BASE):
+    if not BASE.is_dir():
         print("No hay apps instaladas.")
         return 0
     found = False
-    for d in sorted(os.listdir(BASE)):
-        meta = os.path.join(BASE, d, ".lnx-msstore.json")
-        if os.path.isfile(meta):
+    for d in sorted(BASE.iterdir()):
+        meta = d / ".lnx-msstore.json"
+        if meta.is_file():
             try:
-                data = json.load(open(meta))
-                print(f"{d:<30} {data.get('display','')}")
+                data = json.loads(meta.read_text())
+                print(f"{d.name:<30} {data.get('display','')}  [{data.get('launch','')}]")
                 found = True
             except Exception:
                 pass
@@ -137,33 +264,61 @@ def list_apps():
 
 
 def run_app(name):
-    dest = os.path.join(BASE, name)
-    meta = os.path.join(dest, ".lnx-msstore.json")
-    if not os.path.isfile(meta):
+    dest = BASE / name
+    meta = dest / ".lnx-msstore.json"
+    if not meta.is_file():
         print("App no encontrada.", file=sys.stderr)
         return 1
-    if not shutil.which("wine"):
+    if not have("wine"):
         print("Wine no está instalado.", file=sys.stderr)
         return 1
-    data = json.load(open(meta))
-    exe = data.get("executable")
-    if not exe:
-        print("No se detectó ejecutable.", file=sys.stderr)
+    data = json.loads(meta.read_text())
+    launch = data.get("launch")
+    if not launch or not Path(launch).is_file():
+        print("No se detectó ejecutable. Abre el instalador de nuevo.", file=sys.stderr)
         return 1
-    env = os.environ.copy()
-    env["WINEPREFIX"] = PREFIX
-    print(f"Ejecutando {data.get('display')} con Wine (experimental)...")
-    return subprocess.run(["wine", os.path.join(dest, exe)], cwd=dest, env=env).returncode
+    prefix = Path(data.get("prefix") or (PREFIXES / name))
+    print(f"Ejecutando {data.get('display')} con Wine…")
+    return subprocess.run(["wine", launch], cwd=str(dest), env=wine_env(prefix)).returncode
 
 
 def remove_app(name):
-    dest = os.path.join(BASE, name)
-    if not os.path.isdir(dest):
+    dest = BASE / name
+    if not dest.is_dir():
         print("App no encontrada.", file=sys.stderr)
         return 1
-    shutil.rmtree(dest)
+    shutil.rmtree(dest, ignore_errors=True)
+    prefix = PREFIXES / name
+    if prefix.is_dir():
+        shutil.rmtree(prefix, ignore_errors=True)
+    desktop = APPS / f"lnx-msstore-{name}.desktop"
+    if desktop.is_file():
+        desktop.unlink()
     print("Eliminada.")
     return 0
+
+
+def gui_pick():
+    if not have("zenity"):
+        return None
+    r = run(["zenity", "--file-selection", "--title=Instalar en Windows/Wine",
+             "--file-filter=Windows|*.exe *.msi *.msix *.appx"], timeout=120)
+    if r is None or r.returncode != 0:
+        return None
+    return (r.stdout or "").strip() or None
+
+
+def gui_main():
+    path = gui_pick()
+    if not path:
+        return 0
+    rc = install(path)
+    if have("zenity"):
+        subprocess.run(["zenity", "--info" if rc == 0 else "--error",
+                        "--title=LNX MS Store",
+                        f"--text={'Instalación preparada.' if rc == 0 else 'No se pudo preparar el instalador. Revisa la terminal o el log.'}"],
+                       check=False)
+    return rc
 
 
 def main():
@@ -172,8 +327,12 @@ def main():
         usage()
         return 0
     cmd = args[0].lower()
-    if cmd == "install" and len(args) >= 2:
-        return install(args[1])
+    if cmd == "gui":
+        return gui_main()
+    if cmd == "install":
+        if len(args) >= 2:
+            return install(args[1])
+        return gui_main()
     if cmd == "list":
         return list_apps()
     if cmd == "run" and len(args) >= 2:

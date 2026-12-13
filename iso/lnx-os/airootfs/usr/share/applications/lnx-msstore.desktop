@@ -1,8 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=LNX MS Store (experimental)
-Comment=Instala paquetes MSIX/AppX/MSI locales con Wine
-Exec=lnx-msstore --help
+Comment=Ejecuta instaladores .exe, .msi, .msix y .appx con Wine
+Exec=lnx-msstore gui
 Icon=lnx-msstore
-Terminal=true
+Terminal=false
 Categories=System;PackageManager;
+Keywords=wine;exe;msi;windows;

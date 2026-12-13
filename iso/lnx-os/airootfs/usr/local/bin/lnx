@@ -107,7 +107,10 @@ def cmd_doctor(args):
     checks.append(("Firmware", Path("/usr/lib/firmware").exists()))
     checks.append(("Flatpak", shutil.which("flatpak") is not None))
     checks.append(("Wine", shutil.which("wine") is not None))
+    checks.append(("Vulkan", any(Path("/usr/share/vulkan/icd.d").glob("*.json"))))
     checks.append(("Binder/Waydroid", any(Path("/lib/modules").glob("*/updates/dkms/binder_linux.ko*"))))
+    fw = run(["firewall-cmd", "--state"]) if shutil.which("firewall-cmd") else None
+    checks.append(("Firewall", fw is not None and (fw.stdout or "").strip() == "running"))
     for name, good in checks:
         ok(name) if good else bad(name)
     disk = shutil.disk_usage("/")
@@ -126,6 +129,8 @@ def cmd_hardware(args):
 
 
 def cmd_drivers(args):
+    if shutil.which("lnx-drivers"):
+        os.execvp("lnx-drivers", ["lnx-drivers"] + args)
     title("Drivers y firmware")
     gpu = out(["bash", "-c", "lspci -nnk | grep -A3 -Ei 'vga|3d|display'"])
     print(gpu or "No se pudo leer la GPU")
@@ -146,6 +151,7 @@ def cmd_update(args):
     if shutil.which("flatpak"):
         title("Actualizando Flatpak")
         subprocess.run(["flatpak", "update", "-y"])
+        subprocess.run(["flatpak", "update", "--user", "-y"])
     ok("Actualización finalizada")
 
 
@@ -178,8 +184,15 @@ def cmd_install(args):
         print("Uso: lnx install <paquete|app.flatpak>")
         return 1
     pkg = args[0]
+    lower = pkg.lower()
+    if Path(pkg).is_file() and lower.endswith((".apk", ".xapk", ".apkm", ".apks")) and shutil.which("lnx-apk"):
+        os.execvp("lnx-apk", ["lnx-apk", pkg])
+    if Path(pkg).is_file() and lower.endswith((".exe", ".msi", ".msix", ".appx")) and shutil.which("lnx-msstore"):
+        os.execvp("lnx-msstore", ["lnx-msstore", "install", pkg])
     if "." in pkg and not Path(pkg).exists() and shutil.which("flatpak"):
         title(f"Instalando Flatpak {pkg}")
+        subprocess.run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub",
+                        "https://flathub.org/repo/flathub.flatpakrepo"])
         return subprocess.run(["flatpak", "install", "--user", "-y", "flathub", pkg]).returncode
     ensure_db()
     title(f"Instalando {pkg}")
@@ -226,11 +239,30 @@ def cmd_look(args):
 def cmd_wine(args):
     title("LNX Wine")
     print("Prefijo por defecto: ~/.wine")
-    print("Prefijo MS Store:   ~/.wine-msstore")
+    print("Prefijos por app:    ~/.local/share/lnx/wine/<app>")
+    print("Instalar un .exe/.msi: lnx-msstore install <archivo>")
     if shutil.which("winecfg"):
         subprocess.run(["winecfg"])
     else:
         print("Wine no instalado.")
+
+
+def cmd_game(args):
+    if shutil.which("lnx-game"):
+        os.execvp("lnx-game", ["lnx-game"] + args)
+    print("LNX Game no instalado.")
+
+
+def cmd_wheels(args):
+    if shutil.which("lnx-wheels"):
+        os.execvp("lnx-wheels", ["lnx-wheels"] + args)
+    print("LNX Wheels no instalado.")
+
+
+def cmd_security(args):
+    if shutil.which("lnx-security"):
+        os.execvp("lnx-security", ["lnx-security"])
+    print("LNX Security no instalado.")
 
 
 def cmd_version(args):
@@ -243,7 +275,10 @@ def cmd_help(args):
   lnx status              Estado general
   lnx doctor              Diagnóstico
   lnx hardware            Inventario de hardware
-  lnx drivers             Drivers/firmware
+  lnx drivers [install]   Drivers/firmware (detección e instalación)
+  lnx game [run|status]   GameMode + MangoHud + rendimiento
+  lnx wheels [install]    Volantes/pedales y force feedback
+  lnx security            Auditoría rápida de seguridad
   lnx update              Actualizar sistema + Flatpak
   lnx search <texto>      Buscar apps y paquetes
   lnx install <pkg>       Instalar (sistema/Flatpak)
@@ -263,7 +298,9 @@ COMMANDS = {
     "drivers": cmd_drivers, "update": cmd_update, "search": cmd_search,
     "install": cmd_install, "remove": cmd_remove, "services": cmd_services,
     "store": cmd_store, "migrate": cmd_migrate, "android": cmd_android,
-    "look": cmd_look, "wine": cmd_wine, "version": cmd_version, "help": cmd_help,
+    "look": cmd_look, "wine": cmd_wine, "game": cmd_game,
+    "wheels": cmd_wheels, "security": cmd_security,
+    "version": cmd_version, "help": cmd_help,
 }
 
 

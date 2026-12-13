@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-msdownload">
+    <comment>Windows executable</comment>
+    <comment xml:lang="es">Ejecutable de Windows</comment>
+    <glob pattern="*.exe"/>
+    <icon name="wine"/>
+  </mime-type>
+  <mime-type type="application/x-msi">
+    <comment>Windows Installer package</comment>
+    <comment xml:lang="es">Paquete del instalador de Windows</comment>
+    <glob pattern="*.msi"/>
+    <icon name="wine"/>
+  </mime-type>
+  <mime-type type="application/vnd.ms-appx">
+    <comment>Windows AppX/MSIX package</comment>
+    <comment xml:lang="es">Paquete AppX/MSIX de Windows</comment>
+    <glob pattern="*.appx"/>
+    <glob pattern="*.msix"/>
+    <icon name="wine"/>
+  </mime-type>
+</mime-info>
