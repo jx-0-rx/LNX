@@ -34,7 +34,8 @@ LNX Shell (gestión) · LNX CMD (compatibilidad `cmd.exe`) · LNX Store (tiendas
 - [x] **Fase 5** — LNX Suite (Store, Shell, Migrate) + repo `lnx-suite`/`lnx-meta`
 - [x] **Fase 6** — Producto 0.1 (ISO + instalador archinstall + QA QEMU)
 - [x] **Fase 6.5** — Identidad LNX 0.3 «Nova» (branding, Store universal, UI)
-- [ ] **Fase 7** — Madurez y matriz de hardware (auditoría 0.4 en curso)
+- [x] **Fase 6.6** — LNX OS 0.4: drivers/Vulkan, EXE/MSI, APK, GameMode y volantes
+- [ ] **Fase 7** — Madurez y matriz de hardware (QA 0.4 en curso)
 
 ## Estructura
 
@@ -65,3 +66,5 @@ build/      Logs de build (ignorado)
 - [Auditoría técnica 0.3 → 0.4](docs/16-auditoria-0.4.md)
 - [Guía de seguridad](docs/17-seguridad.md)
 - [QA de aplicaciones LNX](docs/18-qa-apps.md)
+- [Notas de LNX OS 0.4 «Nova»](docs/19-release-0.4.md)
+- [QA de LNX OS 0.4](docs/20-qa-0.4.md)

@@ -60,7 +60,7 @@ sed -i 's/^iso_name=.*/iso_name="lnx-os"/'           "$PROFILE/profiledef.sh"
 sed -i 's/^iso_label=.*/iso_label="LNX_OS"/'         "$PROFILE/profiledef.sh"
 sed -i 's/^iso_publisher=.*/iso_publisher="LNX OS"/' "$PROFILE/profiledef.sh"
 sed -i 's/^iso_application=.*/iso_application="LNX OS Live"/' "$PROFILE/profiledef.sh"
-sed -i 's/^iso_version=.*/iso_version="0.3"/'        "$PROFILE/profiledef.sh"
+sed -i 's/^iso_version=.*/iso_version="0.4"/'        "$PROFILE/profiledef.sh"
 # Garantizar permiso de ejecución del parche TUI del instalador dentro del airootfs
 sed -i '/^file_permissions=(/a\  ["/usr/local/bin/lnx-archinstall-branding"]="0:0:755"' "$PROFILE/profiledef.sh"
 grep -q '^kernel_params_x86_64=' "$PROFILE/profiledef.sh" || echo 'kernel_params_x86_64="console=ttyS0,115200 cow_spacesize=2G"' >> "$PROFILE/profiledef.sh"

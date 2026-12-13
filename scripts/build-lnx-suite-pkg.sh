@@ -7,8 +7,8 @@ REPO=/mnt/c/Users/naira/Downloads/LNX
 OVERLAY="$REPO/iso/lnx-os/airootfs"
 BUILD=/home/lnx/build/lnx-pkgs
 OUT=/home/lnx/repo
-VER=0.3
-REL=2
+VER=0.4
+REL=1
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "Ejecutar como root."
@@ -190,7 +190,7 @@ depends=(
 source=()
 package() {
     install -d "\$pkgdir/usr/share/lnx"
-    echo "LNX OS 0.3 meta package" > "\$pkgdir/usr/share/lnx/lnx-meta.txt"
+    echo "LNX OS 0.4 meta package" > "\$pkgdir/usr/share/lnx/lnx-meta.txt"
 }
 EOF
 

@@ -30,8 +30,10 @@ def main():
         return 1
     print("LNX Security — auditoría local\n")
 
-    fw = out(["firewall-cmd", "--state"]) if have("firewall-cmd") else ""
-    ok("Firewall activo", fw == "running", fw or "firewalld no instalado")
+    fw_installed = have("firewall-cmd")
+    fw = out(["systemctl", "is-active", "firewalld"]) if fw_installed else ""
+    ok("Firewall activo", fw == "active",
+       "firewalld activo" if fw == "active" else ("firewalld inactivo" if fw_installed else "firewalld no instalado"))
 
     sb = out(["mokutil", "--sb-state"]) if have("mokutil") else ""
     ok("Secure Boot", "SecureBoot enabled" in sb, sb or "mokutil no instalado")
