@@ -47,6 +47,8 @@
 - La partición EFI necesita el flag **`esp`** además de `boot`.
 - `lnx-install` comprobaba `-x` en el script de post-instalación (que se lee con `bash`);
   corregido a `-f` y `chmod 755` en runtime.
+- El wrapper esperaba solo **1 segundo** a que el servidor HTTP estuviera listo; en el live
+  bajo QEMU no siempre era suficiente. Ahora reintenta hasta **15 segundos** antes de fallar.
 
 ## Limitaciones actuales
 

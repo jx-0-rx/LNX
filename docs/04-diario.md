@@ -164,7 +164,8 @@ Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-ln
     proveedores OK, **Store con 58 resultados**, binder no cargado, Flathub presente,
     `steam`/`wine`/`waydroid`/`paru-bin`/binder DKMS instalados.
   - Incidencias corregidas: bootloader `Systemd-boot` (no `systemd-bootctl`), flag `esp` en
-    la partición EFI y comprobación `-x` → `-f` en `lnx-install`.
+    la partición EFI, comprobación `-x` → `-f` en `lnx-install` y espera con reintentos
+    (hasta 15 s) a que el servidor HTTP local esté listo.
 - Capturas QA: `fase6-qa-installed-store.png`, `fase6-qa-installed-status.png`,
   `fase6-qa-gdm.png`, `fase6-qa-checks.png`.
 - Pendiente: rebuild 0.1.1 con el fix de `lnx-install`, firma del repo, branding GDM/Plymouth,
