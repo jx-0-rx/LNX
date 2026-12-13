@@ -103,6 +103,19 @@
 - Pendiente funcional: prueba gráfica de un `.exe` real y proveedor MS Store dentro de LNX Store.
 
 **Siguiente:** Fase 5 — LNX Shell + LNX Store + LNX Migrate + repo propio.
+
+## 2026-12-12 — Fases 5+6 combinadas (MVP)
+
+- Implementada la suite: `lnx` (Shell), `lnx-store` (GTK4), `lnx-migrate` (CLI+GTK), `lnx-install` (archinstall wrapper).
+- Proveedores de Store: **pacman + Flatpak + AUR** (paru-bin). Sincronización automática de la DB de pacman.
+- Validado en live: Shell (`status`, `doctor`, `search`), Migrate (`scan`, `copy` con datos de prueba) y Store con **58 resultados pacman** de Firefox.
+- `paru 2.2.1` operativo; `archinstall 4.5` y `lnx-install` presentes.
+- **Binder bajo demanda:** Waydroid ya no carga el módulo al arranque; `pacman -Sy` y Store funcionan sin el Oops anterior.
+- ISO combinada **2.91 GB** (`8D1215…`) arrancada en QEMU con GNOME, Store y suite.
+- Pendientes: empaquetar/firmar `lnx-suite`, ocultar Tour al 100 % (NoExtract), branding final/Plymouth, QA de instalación y Play Store de extremo a extremo.
+- Captura: `docs/screenshots/fase5-lnx-store.png`.
+
+**Siguiente:** pulido de Fase 6 y QA final.
 - Documentación, README y ADR actualizados al pivote. LNX Forge queda para después de la Fase 6.
 
 **Siguiente:** validar la ISO en QEMU y crear el perfil `lnx-os` con GNOME, branding y UX.

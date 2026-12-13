@@ -67,23 +67,28 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 
 ## Fase 5 — Suite LNX y repo propio
 
-- [ ] Repo pacman `lnx` firmado con paquetes `lnx-meta`, `lnx-branding`, `lnx-suite`
-- [ ] **LNX Store** (GTK4 + daemon): pacman, AUR en sandbox, Flathub, Steam, Waydroid, MS Store
-- [ ] **LNX Shell** (`lnx`): status, doctor, hardware, drivers, install, update, services, store
-- [ ] **LNX Migrate**: asistente local desde Windows
-- [ ] Actualizaciones y canales estable/beta
+- [x] **LNX Shell** (`lnx`): status, doctor, hardware, drivers, update, search, install/remove, services, store, migrate, android, look, wine
+- [x] **LNX Store** (GTK4): pacman, Flatpak y AUR; sincronización automática de DB; 58 resultados validados
+- [x] **LNX Migrate**: CLI (`scan`/`copy`) + asistente GTK4 por categorías
+- [x] **paru-bin** en el repo local (proveedor AUR) y validado en el live
+- [ ] Repo `lnx` firmado con paquetes `lnx-suite`, `lnx-meta` y `lnx-branding`
+- [ ] Canales de actualización estable/beta
 
 **Criterio de salida:** instalar/actualizar desde el repo propio y migrar un perfil Windows de prueba.
+*(Store/Shell/Migrate validados; falta empaquetar la suite y firmar el repo.)*
 
 ## Fase 6 — Producto 0.1
 
-- [ ] Calamares configurado (instalación guiada)
-- [ ] ISO final con branding y paquetes de todas las fases
-- [ ] QA en hardware real y QEMU
-- [ ] Documentación de usuario
+- [x] Instalador elegido: **archinstall wrapper** (`lnx-install` + app)
+- [x] ISO combinada Fase 5+6 (2.91 GB) y arranque validado en QEMU
+- [x] Windows por defecto + macOS conmutable; binder bajo demanda (sin crash al boot)
+- [ ] Calamares (descartado por decisión: archinstall wrapper)
+- [ ] Branding final: Plymouth, logo y tema GDM
+- [ ] QA en hardware real e instalación de extremo a extremo
 - [ ] Release `0.1`
 
 **Criterio de salida:** ISO instalable y reproducible, con gaming, Android y Windows funcionando.
+*(MVP combinado validado; pendiente QA en hardware e instalación completa.)*
 
 ## Fase 7 — Madurez (posterior)
 
