@@ -43,7 +43,7 @@ También está la app **«Estilo de escritorio (LNX Look)»** en el menú, con s
 
 - Configuración por defecto en `/etc/dconf/db/local.d/00-lnx` (compilada a `/etc/dconf/db/local` en la build).
 - `lnx-look` escribe las claves de usuario y la lista `enabled-extensions` con `gsettings`.
-- Autostart del Tour y de GNOME Software oculto vía `~/.config/autostart`.
+- Welcome nativo de GNOME Shell desactivado con `welcome-dialog-last-shown-version='999.0'`; Tour neutralizado con `NoExtract` y stub en `/usr/bin/gnome-tour`.
 - Servicio `lnx-flathub.service` añade Flathub a nivel de sistema al arrancar.
 - GDM: se desactiva el autologin de `getty@tty1` de releng y se enmascara para que GDM controle tty1.
 - Consola serial (`console=ttyS0`) y QMP para pruebas automatizadas en QEMU.
