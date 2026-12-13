@@ -26,6 +26,11 @@ if ! grep -q '^\[multilib\]' "$PROFILE/pacman.conf"; then
     printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$PROFILE/pacman.conf"
 fi
 
+echo "==> Ocultando GNOME Tour (NoExtract)"
+if ! grep -q '^NoExtract.*gnome-tour' "$PROFILE/pacman.conf"; then
+    sed -i '/^\[options\]/a NoExtract = usr/bin/gnome-tour' "$PROFILE/pacman.conf"
+fi
+
 echo "==> Añadiendo paquetes"
 cat "$REPO/iso/lnx-os/packages.extra" >> "$PROFILE/packages.x86_64"
 cat "$REPO/iso/lnx-os/packages.phase3" >> "$PROFILE/packages.x86_64"

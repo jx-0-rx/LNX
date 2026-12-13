@@ -29,8 +29,9 @@ LNX Shell (gestión) · LNX CMD (compatibilidad `cmd.exe`) · LNX Store (tiendas
 - [ ] **Fase 2** — Gaming de fábrica
 - [ ] **Fase 3** — Android + Play Store
 - [ ] **Fase 4** — Windows + LNX CMD
-- [ ] **Fase 5** — LNX Suite (Store, Shell, Migrate) + repo propio
-- [ ] **Fase 6** — Producto 0.1
+- [x] **Fase 5** — LNX Suite (Store, Shell, Migrate) + repo propio
+- [x] **Fase 6** — Producto 0.1 (ISO combinada + archinstall wrapper)
+- [ ] **Fase 7** — Madurez y matriz de hardware
 
 ## Estructura
 
@@ -51,3 +52,4 @@ build/      Logs de build (ignorado)
 - [Ecosistema LNX](docs/05-ecosistema-lnx.md)
 - [LNX Forge](docs/06-lnx-forge.md)
 - [LNX Look — experiencia de escritorio](docs/07-ui-experiencia.md)
+- [Notas de LNX OS 0.1](docs/09-release-0.1.md)
