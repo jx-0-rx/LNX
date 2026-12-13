@@ -23,6 +23,9 @@ apply_base() {
     gsettings set org.gnome.desktop.wm.preferences num-workspaces 4
     gsettings set org.gnome.mutter dynamic-workspaces false
     gsettings set org.gnome.shell.extensions.dash-to-panel extension-version 74 2>/dev/null || true
+    gsettings set org.gnome.shell.extensions.dash-to-panel trans-use-custom-opacity true 2>/dev/null || true
+    gsettings set org.gnome.shell.extensions.dash-to-panel trans-use-dynamic-opacity false 2>/dev/null || true
+    gsettings set org.gnome.shell.extensions.dash-to-panel trans-panel-opacity 0.82 2>/dev/null || true
     gsettings set org.gnome.shell.extensions.arcmenu menu-button-icon 'lnx-logo' 2>/dev/null || true
     gsettings set org.gnome.shell.extensions.arcmenu menu-button-appearance 'Icon' 2>/dev/null || true
 }

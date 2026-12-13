@@ -31,7 +31,7 @@ color-shading-type='solid'
 picture-uri='file:///usr/share/backgrounds/lnx/lnx-wallpaper.svg'
 
 [org/gnome/shell]
-favorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop', 'lnx-store.desktop', 'steam.desktop', 'net.lutris.Lutris.desktop', 'lnx-shell.desktop']
+favorite-apps=['firefox.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop', 'os.lnx.Store.desktop', 'steam.desktop', 'net.lutris.Lutris.desktop', 'lnx-shell.desktop']
 enabled-extensions=['dash-to-panel@jderose9.github.com', 'arcmenu@arcmenu.com', 'appindicatorsupport@rgcjonas.gmail.com', 'ding@rastersoft.com']
 welcome-dialog-last-shown-version='999.0'
 
@@ -43,6 +43,9 @@ show-activities-button=false
 show-favorites=true
 show-running-apps=true
 extension-version=74
+trans-use-custom-opacity=true
+trans-use-dynamic-opacity=false
+trans-panel-opacity=0.82
 
 [org/gnome/shell/extensions/arcmenu]
 menu-layout='windows'

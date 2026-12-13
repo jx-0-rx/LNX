@@ -7,7 +7,7 @@ REPO=/mnt/c/Users/naira/Downloads/LNX
 OVERLAY="$REPO/iso/lnx-os/airootfs"
 BUILD=/home/lnx/build/lnx-pkgs
 OUT=/home/lnx/repo
-VER=0.2
+VER=0.3
 REL=1
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -27,7 +27,7 @@ echo "==> Copiando archivos de lnx-suite"
 for bin in lnx lnx-store lnx-migrate lnx-look lnx-look-gui lnx-android-setup lnx-cmd lnx-msstore lnx-branding-apply gnome-tour; do
     install -Dm755 "$OVERLAY/usr/local/bin/$bin" "$F/usr/local/bin/$bin"
 done
-for desk in lnx-shell lnx-store lnx-migrate lnx-look lnx-cmd lnx-msstore lnx-android-setup; do
+for desk in lnx-shell os.lnx.Store lnx-migrate lnx-look lnx-cmd lnx-msstore lnx-android-setup; do
     install -Dm644 "$OVERLAY/usr/share/applications/$desk.desktop" "$F/usr/share/applications/$desk.desktop"
 done
 mkdir -p "$F/usr/share/icons" "$F/usr/share/pixmaps" "$F/usr/share/backgrounds/lnx" "$F/usr/share/plymouth/themes" "$F/usr/share/lnx"
@@ -167,7 +167,7 @@ depends=(
 source=()
 package() {
     install -d "\$pkgdir/usr/share/lnx"
-    echo "LNX OS 0.2 meta package" > "\$pkgdir/usr/share/lnx/lnx-meta.txt"
+    echo "LNX OS 0.3 meta package" > "\$pkgdir/usr/share/lnx/lnx-meta.txt"
 }
 EOF
 

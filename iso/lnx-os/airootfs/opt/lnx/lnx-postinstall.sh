@@ -94,6 +94,6 @@ test -f /etc/lnx-release
 test -f /usr/share/backgrounds/lnx/lnx-wallpaper.svg
 test -f /etc/dconf/db/local
 test -f /usr/share/plymouth/themes/lnx/lnx.plymouth
-grep -q '^PRETTY_NAME="LNX OS 0.2"' /etc/os-release
+grep -q '^PRETTY_NAME="LNX OS 0.3"' /etc/os-release
 
 echo "==> LNX post-install completado"

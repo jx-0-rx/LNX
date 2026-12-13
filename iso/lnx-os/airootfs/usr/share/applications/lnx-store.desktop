@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=LNX Store
-Comment=Tienda unificada: Sistema, Flatpak y Comunidad
-Exec=lnx-store
-Icon=lnx-store
-Terminal=false
-Categories=System;PackageManager;

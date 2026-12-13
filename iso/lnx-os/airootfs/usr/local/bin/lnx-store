@@ -1,302 +1,1479 @@
 #!/usr/bin/env python3
-# LNX Store — tienda unificada (pacman, Flatpak, AUR) con GTK4/Adwaita
+"""LNX Store 0.3 «Nova» — tienda universal de LNX OS.
+
+Proveedores: Sistema, Flatpak, Comunidad (AUR), Steam, Epic/Heroic, Play Store
+(Waydroid) y Windows. Permite añadir remotos Flatpak y activar/desactivar tiendas.
+"""
+import hashlib
+import html
 import json
+import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
 import threading
 import urllib.parse
 import urllib.request
+import webbrowser
 from pathlib import Path
 
 import gi
+
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk, Adw, GLib
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Pango", "1.0")
+from gi.repository import Gtk, Adw, GLib, GdkPixbuf, Gio, Pango
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 APP_ID = "os.lnx.Store"
-VERSION = "0.2"
-PROVIDER_LABELS = {"pacman": "Sistema", "AUR": "Comunidad", "Flatpak": "Flatpak"}
+VERSION = "0.3"
+
+QUERY = None
+if "--query" in sys.argv:
+    idx = sys.argv.index("--query")
+    if idx + 1 < len(sys.argv):
+        QUERY = sys.argv[idx + 1]
+    del sys.argv[idx:idx + 2]
+CACHE = Path.home() / ".cache" / "lnx-store"
+CONFIG_PATH = Path.home() / ".config" / "lnx" / "store.json"
+CACHE.mkdir(parents=True, exist_ok=True)
+
+PROVIDERS = {
+    "system": {"name": "Sistema", "short": "SISTEMA", "color": "#2f81f7", "initial": "S"},
+    "flatpak": {"name": "Flatpak", "short": "FLATPAK", "color": "#4a90d9", "initial": "F"},
+    "aur": {"name": "Comunidad", "short": "COMUNIDAD", "color": "#a855f7", "initial": "C"},
+    "steam": {"name": "Steam", "short": "STEAM", "color": "#66c0f4", "initial": "S"},
+    "epic": {"name": "Epic / Heroic", "short": "EPIC", "color": "#a78bfa", "initial": "E"},
+    "play": {"name": "Play Store", "short": "PLAY", "color": "#34a853", "initial": "P"},
+    "windows": {"name": "Windows", "short": "WINDOWS", "color": "#0078d4", "initial": "W"},
+}
+PROVIDER_ORDER = ["system", "flatpak", "aur", "steam", "epic", "play", "windows"]
 
 
-def run(cmd, capture=True):
+def load_config():
     try:
-        return subprocess.run(cmd, text=True, capture_output=capture)
-    except FileNotFoundError:
+        data = json.loads(CONFIG_PATH.read_text())
+    except Exception:
+        data = {}
+    enabled = data.get("enabled")
+    if not isinstance(enabled, list):
+        enabled = list(PROVIDER_ORDER)
+    return {"enabled": [p for p in PROVIDER_ORDER if p in enabled]}
+
+
+def save_config(cfg):
+    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    CONFIG_PATH.write_text(json.dumps(cfg, indent=2))
+
+
+CFG = load_config()
+
+
+def enabled_providers():
+    return [p for p in PROVIDER_ORDER if p in CFG.get("enabled", PROVIDER_ORDER)]
+
+
+def cmd(name):
+    return shutil.which(name) is not None
+
+
+def run(command, timeout=20):
+    try:
+        return subprocess.run(command, text=True, capture_output=True, timeout=timeout)
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
         return None
 
 
-def ensure_pacman_db():
+def ensure_db():
     if Path("/var/lib/pacman/sync/core.db").exists():
         return True
-    r = subprocess.run(["sudo", "-n", "pacman", "-Sy"], text=True, capture_output=True)
-    if r.returncode == 0:
+    r = run(["sudo", "-n", "pacman", "-Sy"], timeout=60)
+    if r is not None and r.returncode == 0:
         return True
-    r = subprocess.run(["pkexec", "pacman", "-Sy"], text=True, capture_output=True)
-    return r.returncode == 0
+    r = run(["pkexec", "pacman", "-Sy"], timeout=180)
+    return bool(r is not None and r.returncode == 0)
 
 
-def search_pacman(query):
-    ensure_pacman_db()
-    r = run(["pacman", "-Ss", query])
-    if not r or r.returncode != 0:
-        return []
-    lines = r.stdout.splitlines()
-    items = []
-    for i in range(0, len(lines), 2):
-        head = lines[i].strip()
-        desc = lines[i + 1].strip() if i + 1 < len(lines) else ""
+def privileged(command, timeout=900):
+    if os.geteuid() == 0:
+        return run(command, timeout=timeout)
+    r = run(["sudo", "-n"] + command, timeout=timeout)
+    if r is not None and r.returncode == 0:
+        return r
+    return run(["pkexec"] + command, timeout=timeout)
+
+
+def http_json(url, timeout=10):
+    req = urllib.request.Request(url, headers={"User-Agent": "LNX-Store/0.3"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.load(resp)
+
+
+def http_bytes(url, timeout=15):
+    req = urllib.request.Request(url, headers={"User-Agent": "LNX-Store/0.3"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def cache_file(url):
+    digest = hashlib.sha1(url.encode("utf-8")).hexdigest()
+    return CACHE / digest
+
+
+def load_pixbuf(url, width, height):
+    try:
+        path = cache_file(url)
+        if not path.exists() or path.stat().st_size == 0:
+            path.write_bytes(http_bytes(url))
+        pixbuf = GdkPixbuf.Pixbuf.new_from_file(str(path))
+        return pixbuf.scale_simple(width, height, GdkPixbuf.InterpType.BILINEAR)
+    except Exception:
+        return None
+
+
+def open_url(url):
+    try:
+        Gio.AppInfo.launch_default_for_uri(url, None)
+    except Exception:
         try:
-            full, version = head.split()[0], head.split()[1]
-            repo, name = full.split("/", 1)
-        except (ValueError, IndexError):
+            webbrowser.open(url)
+        except Exception:
+            pass
+
+
+def money(cents):
+    try:
+        value = int(cents)
+    except (TypeError, ValueError):
+        return ""
+    if value == 0:
+        return "Gratis"
+    return f"{value / 100:.2f} €".replace(".", ",")
+
+
+def clean(text, limit=170):
+    text = re.sub(r"<[^>]+>", " ", html.unescape(text or ""))
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:limit]
+
+
+def make_item(provider, ident, name, desc="", version="", price="", image="",
+              kind="app", meta="", action="", extra=None):
+    return {
+        "provider": provider, "id": str(ident), "name": name, "desc": clean(desc),
+        "version": version, "price": price, "image": image, "kind": kind,
+        "meta": meta, "action": action, "extra": extra or {},
+    }
+
+
+# ---------------------------------------------------------------- estado tiendas
+
+def flatpak_installed(app_id):
+    r = run(["flatpak", "info", app_id], timeout=10)
+    return bool(r is not None and r.returncode == 0)
+
+
+def waydroid_info():
+    if not cmd("waydroid"):
+        return False, "Waydroid no instalado"
+    if not Path("/var/lib/waydroid/waydroid.cfg").exists():
+        return False, "Android no inicializado"
+    r = run(["waydroid", "status"], timeout=8)
+    out = ((r.stdout or "") + (r.stderr or "")) if r else ""
+    if "Session: RUNNING" not in out:
+        return False, "Waydroid detenido"
+    apps = run(["waydroid", "app", "list"], timeout=15)
+    if apps is not None and "com.android.vending" in (apps.stdout or ""):
+        return True, "Play Store listo"
+    return False, "Android sin Play Store"
+
+
+def provider_status(key):
+    if key == "system":
+        return (True, "Pacman listo") if cmd("pacman") else (False, "No disponible")
+    if key == "flatpak":
+        return (True, "Listo") if cmd("flatpak") else (False, "No instalado")
+    if key == "aur":
+        return (True, "Listo") if cmd("paru") else (False, "paru no instalado")
+    if key == "steam":
+        ok = cmd("steam") or flatpak_installed("com.valvesoftware.Steam")
+        return (True, "Listo") if ok else (False, "No instalado")
+    if key == "epic":
+        ok = cmd("heroic") or flatpak_installed("com.heroicgameslauncher.hgl")
+        return (True, "Heroic listo") if ok else (False, "Heroic no instalado")
+    if key == "play":
+        return waydroid_info()
+    if key == "windows":
+        ok = cmd("wine") or cmd("lnx-cmd")
+        return (True, "Wine / LNX CMD") if ok else (False, "No disponible")
+    return (False, "Desconocido")
+
+
+# ---------------------------------------------------------------- búsquedas
+
+def search_system(query):
+    if not cmd("pacman"):
+        return []
+    ensure_db()
+    r = run(["pacman", "-Ss", query], timeout=25)
+    if r is None or r.returncode != 0:
+        return []
+    lines = (r.stdout or "").splitlines()
+    items = []
+    for i in range(0, len(lines) - 1, 2):
+        head = lines[i].strip()
+        desc = lines[i + 1].strip()
+        parts = head.split()
+        if len(parts) < 2 or "/" not in parts[0]:
             continue
-        items.append({"provider": "pacman", "id": name, "name": name,
-                      "version": version, "repo": repo, "desc": desc})
-        if len(items) >= 20:
+        repo, name = parts[0].split("/", 1)
+        items.append(make_item("system", name, name, desc, version=parts[1], meta=repo))
+        if len(items) >= 12:
             break
     return items
 
 
 def search_flatpak(query):
-    r = run(["flatpak", "search", query, "--columns=application,name,description"])
-    if not r or r.returncode != 0:
+    if not cmd("flatpak"):
+        return []
+    r = run(["flatpak", "search", query, "--columns=application,name,description,version,remotes"], timeout=20)
+    if r is None or r.returncode != 0:
         return []
     items = []
-    for line in r.stdout.splitlines()[1:]:
+    for line in (r.stdout or "").splitlines():
         cols = line.split("\t")
-        if len(cols) < 3:
+        if len(cols) < 4:
             continue
-        items.append({"provider": "Flatpak", "id": cols[0], "name": cols[1],
-                      "version": "", "repo": "Flathub", "desc": cols[2]})
-        if len(items) >= 20:
+        if " " in cols[0] or "/" in cols[0] or not cols[0]:
+            continue
+        remote = (cols[4].split(",")[0] if len(cols) > 4 else "flathub") or "flathub"
+        items.append(make_item("flatpak", cols[0], cols[1], cols[2],
+                               version=cols[3], meta=remote))
+        if len(items) >= 12:
             break
     return items
 
 
 def search_aur(query):
     try:
-        url = "https://aur.archlinux.org/rpc/v5/search/" + urllib.parse.quote(query)
-        with urllib.request.urlopen(url, timeout=8) as resp:
-            data = json.load(resp)
-        items = []
-        for p in data.get("results", [])[:20]:
-            items.append({"provider": "AUR", "id": p["Name"], "name": p["Name"],
-                          "version": p.get("Version", ""), "repo": "AUR",
-                          "desc": p.get("Description") or ""})
-        return items
+        data = http_json("https://aur.archlinux.org/rpc/v5/search/" + urllib.parse.quote(query), timeout=8)
     except Exception:
         return []
+    items = []
+    for pkg in data.get("results", [])[:12]:
+        items.append(make_item("aur", pkg.get("Name", ""), pkg.get("Name", ""),
+                               pkg.get("Description") or "", version=pkg.get("Version", ""), meta="AUR"))
+    return items
 
 
-def install_item(item):
-    provider = item["provider"]
-    if provider == "pacman":
-        ensure_pacman_db()
-        cmd = ["sudo", "-n", "pacman", "-S", "--needed", "--noconfirm", item["id"]]
-    elif provider == "Flatpak":
-        cmd = ["flatpak", "install", "--user", "-y", "flathub", item["id"]]
-    else:
-        cmd = ["paru", "-S", "--noconfirm", item["id"]]
+def search_steam(query):
     try:
-        r = subprocess.run(cmd, text=True, capture_output=True)
-        if r.returncode != 0 and provider == "pacman":
-            r = subprocess.run(["pkexec", "pacman", "-S", "--needed", "--noconfirm", item["id"]],
-                               text=True, capture_output=True)
-        return r.returncode == 0, (r.stdout + r.stderr)[-800:]
-    except FileNotFoundError:
-        return False, f"Herramienta no encontrada para {provider}"
+        url = ("https://store.steampowered.com/api/storesearch/?term="
+               + urllib.parse.quote(query) + "&l=spanish&cc=ES")
+        data = http_json(url, timeout=10)
+    except Exception:
+        return []
+    items = []
+    for game in data.get("items", [])[:12]:
+        pid = str(game.get("id", ""))
+        price = (game.get("price") or {}).get("final")
+        image = f"https://cdn.akamai.steamstatic.com/steam/apps/{pid}/header.jpg"
+        items.append(make_item("steam", pid, game.get("name", "Steam"), "Juego de Steam",
+                               price=money(price), image=image, kind="game", meta="Steam"))
+    return items
 
+
+def steam_featured():
+    try:
+        data = http_json("https://store.steampowered.com/api/featuredcategories/?l=spanish&cc=ES", timeout=10)
+    except Exception:
+        return []
+    entries = []
+    for section in ("specials", "top_sellers", "new_releases"):
+        entries = data.get(section, {}).get("items") or []
+        if entries:
+            break
+    items = []
+    for game in entries[:12]:
+        pid = str(game.get("id", ""))
+        discount = game.get("discount_percent") or 0
+        image = game.get("header_image") or f"https://cdn.akamai.steamstatic.com/steam/apps/{pid}/header.jpg"
+        items.append(make_item("steam", pid, game.get("name", ""),
+                               f"-{discount}%" if discount else "Destacado",
+                               price=money(game.get("final_price")), image=image,
+                               kind="game", meta="Steam"))
+    return items
+
+
+def epic_free():
+    try:
+        url = ("https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions"
+               "?locale=es-ES&country=ES&allowCountries=ES")
+        data = http_json(url, timeout=12)
+    except Exception:
+        return []
+    elements = (data.get("data", {}).get("Catalog", {}).get("searchStore", {}).get("elements") or [])
+    items = []
+    for game in elements:
+        title = game.get("title")
+        if not title:
+            continue
+        price = (game.get("price") or {}).get("totalPrice") or {}
+        if price.get("discountPrice") not in (0, None):
+            continue
+        image = ""
+        for img in game.get("keyImages") or []:
+            if img.get("url") and img.get("type") in ("OfferImageWide", "DieselStoreFrontWide", "Thumbnail"):
+                image = img["url"]
+                break
+        slug = game.get("productSlug") or game.get("urlSlug") or ""
+        url = f"https://store.epicgames.com/es-ES/p/{slug}" if slug else "https://store.epicgames.com/es-ES/free-games"
+        items.append(make_item("epic", slug or title, title, game.get("description", ""),
+                               price="Gratis", image=image, kind="game", meta="Epic",
+                               extra={"url": url}))
+        if len(items) >= 8:
+            break
+    return items
+
+
+PLAY_APPS = [
+    ("com.spotify.music", "Spotify", "Música y podcasts"),
+    ("com.whatsapp", "WhatsApp", "Mensajería"),
+    ("com.instagram.android", "Instagram", "Fotos y vídeos"),
+    ("com.google.android.youtube", "YouTube", "Vídeos"),
+    ("com.discord", "Discord", "Comunidad y chat"),
+    ("org.telegram.messenger", "Telegram", "Mensajería"),
+    ("com.netflix.mediaclient", "Netflix", "Series y películas"),
+    ("com.android.chrome", "Chrome", "Navegador"),
+]
+
+
+def play_apps():
+    return [make_item("play", pkg, name, desc, price="Play Store", kind="android", meta="Android")
+            for pkg, name, desc in PLAY_APPS]
+
+
+def play_search_item(query):
+    return make_item("play", "__search__", f'Buscar «{query}» en Play Store',
+                     "Abre los resultados dentro de Android", price="Android",
+                     kind="action", action="play_search", extra={"query": query})
+
+
+WINDOWS_ITEMS = [
+    ("run_cmd", "LNX CMD", "Símbolo del sistema compatible con cmd.exe"),
+    ("run_msstore", "LNX MS Store", "Instala paquetes MSIX/AppX/MSI locales con Wine"),
+    ("open_bottles", "Bottles", "Ejecuta aplicaciones de Windows con Wine"),
+    ("run_winecfg", "Configuración de Wine", "Configura prefijos y versiones de Wine"),
+]
+
+
+def windows_items(query=""):
+    items = [make_item("windows", action, name, desc, price="Windows", kind="action", action=action)
+             for action, name, desc in WINDOWS_ITEMS]
+    if query:
+        q = query.lower()
+        items = [i for i in items if q in i["name"].lower() or q in i["desc"].lower()]
+    return items
+
+
+SEARCH_FUNCS = {
+    "system": search_system,
+    "flatpak": search_flatpak,
+    "aur": search_aur,
+    "steam": search_steam,
+    "epic": lambda q: [i for i in epic_free() if q.lower() in i["name"].lower()][:8],
+    "play": lambda q: [play_search_item(q)],
+    "windows": windows_items,
+}
+
+
+# ---------------------------------------------------------------- acciones
+
+def install_system(pkg):
+    ensure_db()
+    r = privileged(["pacman", "-S", "--needed", "--noconfirm", pkg])
+    if r is not None and r.returncode == 0:
+        return True, f"{pkg} instalado"
+    return False, (r.stderr if r is not None else "No se pudo instalar")[-300:]
+
+
+def install_flatpak(app_id, remote="flathub"):
+    if not cmd("flatpak"):
+        return False, "Flatpak no instalado"
+    command = ["flatpak", "install", "--user", "-y", "--noninteractive"]
+    if remote:
+        command.append(remote)
+    command.append(app_id)
+    r = run(command, timeout=900)
+    if r is not None and r.returncode == 0:
+        return True, f"{app_id} instalado"
+    return False, (r.stderr if r is not None else "Error de Flatpak")[-300:]
+
+
+def install_aur(pkg):
+    if not cmd("paru"):
+        return False, "paru no está instalado"
+    script = f"paru -S --noconfirm {shlex.quote(pkg)}; echo; read -n1"
+    if cmd("kgx"):
+        subprocess.Popen(["kgx", "--", "bash", "-lc", script])
+    elif cmd("gnome-terminal"):
+        subprocess.Popen(["gnome-terminal", "--", "bash", "-lc", script])
+    elif cmd("xterm"):
+        subprocess.Popen(["xterm", "-e", "bash", "-lc", script])
+    else:
+        return False, "No hay terminal disponible"
+    return True, "Instalación abierta en la terminal"
+
+
+def install_steam(game_id):
+    if not cmd("steam"):
+        return False, "Steam no está instalado. Instálalo en Tiendas."
+    subprocess.Popen(["steam", f"steam://install/{game_id}"])
+    return True, "Steam abierto para instalar"
+
+
+def steam_store(game_id):
+    if cmd("steam"):
+        subprocess.Popen(["steam", f"steam://store/{game_id}"])
+        return True, "Steam Store abierta"
+    return False, "Steam no instalado"
+
+
+def heroic_ready():
+    return cmd("heroic") or flatpak_installed("com.heroicgameslauncher.hgl")
+
+
+def install_heroic():
+    if not cmd("flatpak"):
+        return False, "Flatpak no instalado"
+    run(["flatpak", "remote-add", "--user", "--if-not-exists", "flathub",
+         "https://flathub.org/repo/flathub.flatpakrepo"], timeout=120)
+    r = run(["flatpak", "install", "--user", "-y", "--noninteractive",
+             "flathub", "com.heroicgameslauncher.hgl"], timeout=1200)
+    if r is not None and r.returncode == 0:
+        return True, "Heroic instalado"
+    return False, (r.stderr if r is not None else "Error instalando Heroic")[-300:]
+
+
+def open_heroic():
+    if cmd("heroic"):
+        subprocess.Popen(["heroic"])
+        return True, "Heroic abierto"
+    if flatpak_installed("com.heroicgameslauncher.hgl"):
+        subprocess.Popen(["flatpak", "run", "com.heroicgameslauncher.hgl"])
+        return True, "Heroic abierto"
+    return False, "Heroic no instalado"
+
+
+def install_bottles():
+    return install_flatpak("com.usebottles.bottles", "flathub")
+
+
+def open_bottles():
+    if flatpak_installed("com.usebottles.bottles"):
+        subprocess.Popen(["flatpak", "run", "com.usebottles.bottles"])
+        return True, "Bottles abierto"
+    return install_bottles()
+
+
+def play_open(mode, value=""):
+    ok, msg = waydroid_info()
+    if not ok:
+        return False, msg
+    if mode == "store":
+        r = run(["waydroid", "app", "launch", "com.android.vending"], timeout=25)
+        return (r is not None and r.returncode == 0), "Play Store abierto"
+    if mode == "search":
+        uri = "market://search?q=" + urllib.parse.quote(value)
+    else:
+        uri = "market://details?id=" + urllib.parse.quote(value)
+    r = run(["waydroid", "shell", "am", "start", "-a", "android.intent.action.VIEW",
+             "-d", uri], timeout=25)
+    return (r is not None and r.returncode == 0), "Play Store abierto"
+
+
+def start_android_assistant():
+    if cmd("lnx-android-setup"):
+        subprocess.Popen(["lnx-android-setup"])
+        return True, "Asistente Android abierto"
+    return False, "Asistente Android no disponible"
+
+
+def install_apk(path):
+    r = run(["waydroid", "app", "install", path], timeout=600)
+    if r is not None and r.returncode == 0:
+        return True, "APK instalado"
+    return False, (r.stderr if r is not None else "Error instalando APK")[-300:]
+
+
+def run_lnx_cmd():
+    if cmd("kgx"):
+        subprocess.Popen(["kgx", "--", "lnx-cmd"])
+    elif cmd("lnx-cmd"):
+        subprocess.Popen(["lnx-cmd"])
+    return True, "LNX CMD abierto"
+
+
+def run_msstore():
+    if cmd("kgx"):
+        subprocess.Popen(["kgx", "--", "lnx-msstore"])
+    return True, "LNX MS Store abierto"
+
+
+def run_winecfg():
+    if cmd("winecfg"):
+        subprocess.Popen(["winecfg"])
+        return True, "Configuración de Wine abierta"
+    return False, "Wine no instalado"
+
+
+def perform_action(item):
+    provider = item.get("provider")
+    action = item.get("action")
+    if action == "play_search":
+        return play_open("search", item.get("extra", {}).get("query", ""))
+    if action == "play_app":
+        return play_open("app", item.get("id", ""))
+    if action == "play_store":
+        return play_open("store")
+    if action == "install_apk":
+        return install_apk(item.get("extra", {}).get("path", ""))
+    if action == "run_cmd":
+        return run_lnx_cmd()
+    if action == "run_msstore":
+        return run_msstore()
+    if action == "open_bottles":
+        return open_bottles()
+    if action == "run_winecfg":
+        return run_winecfg()
+    if action == "open_heroic":
+        return open_heroic()
+    if action == "install_heroic":
+        return install_heroic()
+    if action == "config_play":
+        return start_android_assistant()
+    if action == "epic_web":
+        open_url(item.get("extra", {}).get("url", "https://store.epicgames.com/es-ES/"))
+        return True, "Epic abierto en el navegador"
+    if provider == "system":
+        return install_system(item["id"])
+    if provider == "flatpak":
+        return install_flatpak(item["id"], item.get("meta") or "flathub")
+    if provider == "aur":
+        return install_aur(item["id"])
+    if provider == "steam":
+        return install_steam(item["id"])
+    if provider == "epic":
+        return open_heroic() if heroic_ready() else install_heroic()
+    if provider == "play":
+        return play_open("app", item["id"])
+    if provider == "windows":
+        return run_lnx_cmd()
+    return False, "Acción no soportada"
+
+
+def action_label(item):
+    if item.get("action") == "play_search":
+        return "Buscar en Play Store"
+    if item.get("action") == "config_play":
+        return "Configurar"
+    if item.get("action") == "epic_web":
+        return "Ver en Epic"
+    provider = item.get("provider")
+    if provider in ("system", "flatpak", "aur"):
+        return "Instalar"
+    if provider == "steam":
+        return "Instalar en Steam"
+    if provider == "epic":
+        return "Abrir Heroic" if heroic_ready() else "Instalar Heroic"
+    if provider == "play":
+        return "Abrir en Play Store"
+    if provider == "windows":
+        return "Abrir"
+    return "Abrir"
+
+
+# ---------------------------------------------------------------- biblioteca
+
+def flatpak_library():
+    if not cmd("flatpak"):
+        return []
+    r = run(["flatpak", "list", "--app", "--columns=application,name,version"], timeout=15)
+    if r is None or r.returncode != 0:
+        return []
+    items = []
+    for line in (r.stdout or "").splitlines():
+        cols = line.split("\t")
+        if len(cols) >= 2:
+            items.append((cols[0], cols[1], cols[2] if len(cols) > 2 else ""))
+    return items
+
+
+def steam_library():
+    games = {}
+    roots = [Path.home() / ".steam" / "steam" / "steamapps",
+             Path.home() / ".local" / "share" / "Steam" / "steamapps"]
+    extra = []
+    for root in roots:
+        vdf = root / "libraryfolders.vdf"
+        if vdf.exists():
+            try:
+                for match in re.finditer(r'"path"\s+"([^"]+)"', vdf.read_text(errors="ignore")):
+                    extra.append(Path(match.group(1)) / "steamapps")
+            except Exception:
+                pass
+    for root in roots + extra:
+        if not root.exists():
+            continue
+        for acf in root.glob("appmanifest_*.acf"):
+            try:
+                text = acf.read_text(errors="ignore")
+                appid = re.search(r'"appid"\s+"(\d+)"', text)
+                name = re.search(r'"name"\s+"([^"]+)"', text)
+                if appid and name:
+                    games[appid.group(1)] = name.group(1)
+            except Exception:
+                continue
+    return [(appid, name, "") for appid, name in list(games.items())[:60]]
+
+
+# ---------------------------------------------------------------- widgets
+
+def label(text, cls="", xalign=0, wrap=False):
+    widget = Gtk.Label(label=text, xalign=xalign)
+    widget.set_wrap(wrap)
+    if cls:
+        widget.add_css_class(cls)
+    return widget
+
+
+def provider_badge(key):
+    info = PROVIDERS.get(key, PROVIDERS["system"])
+    badge = Gtk.Label(label=info["short"])
+    badge.add_css_class("prov-badge")
+    badge.add_css_class("prov-" + key)
+    return badge
+
+
+def provider_art(key):
+    info = PROVIDERS.get(key, PROVIDERS["system"])
+    box = Gtk.Box()
+    box.set_size_request(46, 46)
+    box.add_css_class("provider-circle")
+    box.add_css_class("circle-" + key)
+    box.set_halign(Gtk.Align.CENTER)
+    box.set_valign(Gtk.Align.CENTER)
+    box.append(label(info["initial"], "circle-letter", xalign=0.5))
+    return box
+
+
+def card_art(item, width=250, height=130):
+    overlay = Gtk.Overlay()
+    placeholder = Gtk.Box()
+    placeholder.set_size_request(width, height)
+    placeholder.add_css_class("card-art")
+    placeholder.add_css_class("art-" + item["provider"])
+    initial = label(item["name"][:1].upper() or "?", "art-initial", xalign=0.5)
+    initial.set_halign(Gtk.Align.CENTER)
+    initial.set_valign(Gtk.Align.CENTER)
+    placeholder.append(initial)
+    overlay.set_child(placeholder)
+    if item.get("image"):
+        picture = Gtk.Picture()
+        picture.set_size_request(width, height)
+        picture.set_can_shrink(True)
+        picture.set_content_fit(Gtk.ContentFit.COVER)
+        overlay.add_overlay(picture)
+        def worker():
+            pixbuf = load_pixbuf(item["image"], width, height)
+            if pixbuf is not None:
+                GLib.idle_add(picture.set_pixbuf, pixbuf)
+        threading.Thread(target=worker, daemon=True).start()
+    return overlay
+
+
+def toast(window, text):
+    t = Adw.Toast.new(text)
+    t.set_timeout(4)
+    window.toast_overlay.add_toast(t)
+
+
+def hscroll(widget):
+    scroller = Gtk.ScrolledWindow()
+    scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+    scroller.set_child(widget)
+    return scroller
+
+
+class StoreCard(Gtk.Button):
+    def __init__(self, item, window):
+        super().__init__()
+        self.add_css_class("store-card")
+        self.set_has_frame(False)
+        self.set_size_request(250, -1)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.append(card_art(item, 250, 130))
+        title = label(item["name"], "card-title")
+        title.set_ellipsize(Pango.EllipsizeMode.END)
+        title.set_max_width_chars(28)
+        box.append(title)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        row.append(provider_badge(item["provider"]))
+        if item.get("price"):
+            row.append(label(item["price"], "price"))
+        box.append(row)
+        if item.get("desc"):
+            desc = label(item["desc"], "card-desc", wrap=True)
+            desc.set_max_width_chars(30)
+            desc.set_lines(2)
+            desc.set_ellipsize(Pango.EllipsizeMode.END)
+            box.append(desc)
+        self.set_child(box)
+        self.connect("clicked", lambda *_: window.show_details(item))
+
+
+class ResultRow(Gtk.Box):
+    def __init__(self, item, window):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        self.add_css_class("result-row")
+        self.set_margin_top(4)
+        self.set_margin_bottom(4)
+        self.append(card_art(item, 64, 64))
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        text.set_hexpand(True)
+        name = label(item["name"], "result-title")
+        name.set_ellipsize(Pango.EllipsizeMode.END)
+        text.append(name)
+        meta = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        meta.append(provider_badge(item["provider"]))
+        if item.get("version"):
+            meta.append(label(item["version"], "result-meta"))
+        if item.get("price"):
+            meta.append(label(item["price"], "price"))
+        text.append(meta)
+        if item.get("desc"):
+            desc = label(item["desc"], "result-desc", wrap=True)
+            desc.set_lines(2)
+            desc.set_ellipsize(Pango.EllipsizeMode.END)
+            text.append(desc)
+        self.append(text)
+        button = Gtk.Button(label=action_label(item))
+        button.add_css_class("suggested-action")
+        button.connect("clicked", lambda *_: window.act(item))
+        self.append(button)
+        click = Gtk.GestureClick()
+        click.connect("released", lambda *_: window.show_details(item))
+        self.add_controller(click)
+
+
+class ProviderTile(Gtk.Box):
+    def __init__(self, key, window, with_switch=True):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        self.add_css_class("provider-tile")
+        self.append(provider_art(key))
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        text.set_hexpand(True)
+        text.append(label(PROVIDERS[key]["name"], "provider-name"))
+        ok, status = provider_status(key)
+        status_label = label(("● " if ok else "○ ") + status, "provider-status-ok" if ok else "provider-status-off")
+        text.append(status_label)
+        self.append(text)
+        action = Gtk.Button(label="Gestionar")
+        action.add_css_class("flat")
+        action.connect("clicked", lambda *_: window.provider_action(key))
+        self.append(action)
+        if with_switch:
+            switch = Gtk.Switch()
+            switch.set_active(key in enabled_providers())
+            switch.connect("notify::active", lambda sw, *_: window.set_provider(key, sw.get_active()))
+            self.append(switch)
+
+
+class DetailsWindow(Gtk.Window):
+    def __init__(self, parent, item):
+        super().__init__(transient_for=parent, modal=True, title=item["name"])
+        self.set_default_size(720, 560)
+        header = Adw.HeaderBar()
+        header.set_title_widget(Adw.WindowTitle(title="LNX Store", subtitle=item["name"]))
+        self.set_titlebar(header)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        content.set_margin_top(18)
+        content.set_margin_bottom(18)
+        content.set_margin_start(24)
+        content.set_margin_end(24)
+        content.append(card_art(item, 640, 260))
+        content.append(label(item["name"], "details-title"))
+        meta = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        meta.append(provider_badge(item["provider"]))
+        if item.get("version"):
+            meta.append(label(item["version"], "result-meta"))
+        if item.get("price"):
+            meta.append(label(item["price"], "price"))
+        content.append(meta)
+        content.append(label(item.get("desc") or "", "details-desc", wrap=True))
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        main_action = Gtk.Button(label=action_label(item))
+        main_action.add_css_class("suggested-action")
+        main_action.connect("clicked", lambda *_: (self.close(), parent.act(item)))
+        actions.append(main_action)
+        if item["provider"] == "steam":
+            web = Gtk.Button(label="Ver en Steam")
+            web.connect("clicked", lambda *_: (self.close(), steam_store(item["id"])))
+            actions.append(web)
+        if item["provider"] == "epic":
+            web = Gtk.Button(label="Ver en Epic")
+            web.connect("clicked", lambda *_: (self.close(), perform_action({**item, "action": "epic_web"})))
+            actions.append(web)
+        if item["provider"] == "play":
+            cfg = Gtk.Button(label="Configurar Play Store")
+            cfg.connect("clicked", lambda *_: (self.close(), parent.act(make_item("play", "cfg", "Play Store", action="config_play"))))
+            actions.append(cfg)
+            apk = Gtk.Button(label="Instalar APK")
+            apk.connect("clicked", lambda *_: (self.close(), parent.install_apk_dialog()))
+            actions.append(apk)
+        content.append(actions)
+        scroll.set_child(content)
+        root.append(scroll)
+        self.set_child(root)
+
+
+# ---------------------------------------------------------------- páginas
+
+class HomePage(Gtk.Box):
+    def __init__(self, window):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.window = window
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        self.content.set_margin_top(20)
+        self.content.set_margin_bottom(24)
+        self.content.set_margin_start(24)
+        self.content.set_margin_end(24)
+        scroll.set_child(self.content)
+        self.append(scroll)
+        self.build_hero()
+        self.steam_box = self.build_section("Ofertas en Steam", "Juegos destacados de la tienda de Steam", steam_action="Abrir Steam")
+        self.epic_box = self.build_section("Gratis en Epic", "Juegos gratuitos de la semana · vía Heroic", steam_action="Abrir Heroic")
+        self.build_play_section()
+        self.build_featured_section()
+        self.build_providers_section()
+        threading.Thread(target=self.load_remote, daemon=True).start()
+
+    def build_hero(self):
+        overlay = Gtk.Overlay()
+        picture = Gtk.Picture.new_for_filename("/usr/share/backgrounds/lnx/lnx-gdm.png")
+        picture.set_size_request(-1, 250)
+        picture.set_can_shrink(True)
+        picture.set_content_fit(Gtk.ContentFit.COVER)
+        overlay.set_child(picture)
+        shade = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        shade.add_css_class("hero-overlay")
+        shade.set_valign(Gtk.Align.END)
+        shade.set_halign(Gtk.Align.FILL)
+        shade.set_margin_start(28)
+        shade.set_margin_end(28)
+        shade.set_margin_bottom(24)
+        title = label("Tu universo de apps y juegos", "hero-title")
+        sub = label("Sistema, Flatpak, Steam, Epic, Play Store y más en un solo lugar.", "hero-sub")
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        b1 = Gtk.Button(label="Explorar tiendas")
+        b1.add_css_class("suggested-action")
+        b1.connect("clicked", lambda *_: self.window.select_nav("stores"))
+        b2 = Gtk.Button(label="Abrir Play Store")
+        b2.connect("clicked", lambda *_: self.window.act(make_item("play", "store", "Play Store", action="play_store")))
+        b3 = Gtk.Button(label="Instalar APK")
+        b3.connect("clicked", lambda *_: self.window.install_apk_dialog())
+        b4 = Gtk.Button(label="Abrir Steam")
+        b4.connect("clicked", lambda *_: self.window.provider_action("steam"))
+        buttons.append(b1)
+        buttons.append(b2)
+        buttons.append(b3)
+        buttons.append(b4)
+        shade.append(title)
+        shade.append(sub)
+        shade.append(buttons)
+        overlay.add_overlay(shade)
+        self.content.append(overlay)
+
+    def build_section(self, title, subtitle, steam_action=""):
+        section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        titles.set_hexpand(True)
+        titles.append(label(title, "section-title"))
+        titles.append(label(subtitle, "section-sub"))
+        header.append(titles)
+        if steam_action:
+            button = Gtk.Button(label=steam_action)
+            button.add_css_class("flat")
+            if "Steam" in steam_action:
+                button.connect("clicked", lambda *_: self.window.provider_action("steam"))
+            else:
+                button.connect("clicked", lambda *_: self.window.provider_action("epic"))
+            header.append(button)
+        section.append(header)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        spinner = Gtk.Spinner()
+        spinner.start()
+        box.append(spinner)
+        scroller.set_child(box)
+        section.append(scroller)
+        self.content.append(section)
+        return box
+
+    def build_play_section(self):
+        section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        titles.set_hexpand(True)
+        titles.append(label("Play Store en LNX", "section-title"))
+        titles.append(label("Apps Android dentro de Waydroid", "section-sub"))
+        header.append(titles)
+        b = Gtk.Button(label="Abrir Play Store")
+        b.connect("clicked", lambda *_: self.window.act(make_item("play", "store", "Play Store", action="play_store")))
+        header.append(b)
+        section.append(header)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        for item in play_apps()[:6]:
+            row.append(StoreCard(item, self.window))
+        section.append(hscroll(row))
+        self.content.append(section)
+
+    def build_featured_section(self):
+        section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        section.append(label("Apps destacadas", "section-title"))
+        section.append(label("Instala en un clic desde Sistema o Flatpak", "section-sub"))
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        featured = [
+            ("system", "firefox", "Firefox", "Navegador web"),
+            ("flatpak", "com.heroicgameslauncher.hgl", "Heroic", "Epic, GOG y Amazon"),
+            ("flatpak", "com.usebottles.bottles", "Bottles", "Apps de Windows"),
+            ("system", "gimp", "GIMP", "Edición de imágenes"),
+            ("flatpak", "com.obsproject.Studio", "OBS Studio", "Grabación y streaming"),
+            ("system", "lutris", "Lutris", "Juegos y launchers"),
+        ]
+        for provider, ident, name, desc in featured:
+            item = make_item(provider, ident, name, desc, price="Instalar", kind="app")
+            row.append(StoreCard(item, self.window))
+        section.append(hscroll(row))
+        self.content.append(section)
+
+    def build_providers_section(self):
+        section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        titles.set_hexpand(True)
+        titles.append(label("Tiendas conectadas", "section-title"))
+        titles.append(label("Activa, desactiva o añade más tiendas", "section-sub"))
+        header.append(titles)
+        manage = Gtk.Button(label="Gestionar")
+        manage.connect("clicked", lambda *_: self.window.select_nav("stores"))
+        header.append(manage)
+        section.append(header)
+        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        for key in enabled_providers():
+            grid.append(ProviderTile(key, self.window, with_switch=False))
+        section.append(hscroll(grid))
+        self.content.append(section)
+
+    def load_remote(self):
+        def load_steam():
+            GLib.idle_add(self.fill_remote, self.steam_box, steam_featured())
+        def load_epic():
+            GLib.idle_add(self.fill_remote, self.epic_box, epic_free())
+        threading.Thread(target=load_steam, daemon=True).start()
+        threading.Thread(target=load_epic, daemon=True).start()
+
+    def fill_remote(self, box, items):
+        child = box.get_first_child()
+        while child:
+            nxt = child.get_next_sibling()
+            box.remove(child)
+            child = nxt
+        if not items:
+            box.append(label("No disponible ahora mismo.", "section-sub"))
+            return False
+        for item in items:
+            box.append(StoreCard(item, self.window))
+        return False
+
+
+class SearchPage(Gtk.Box):
+    def __init__(self, window):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.window = window
+        self.seq = 0
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        top.set_margin_top(14)
+        top.set_margin_start(20)
+        top.set_margin_end(20)
+        self.entry = Gtk.SearchEntry(placeholder_text="Busca juegos, apps, Flatpak, Steam, Play Store…")
+        self.entry.set_hexpand(True)
+        self.entry.connect("activate", lambda *_: self.do_search())
+        top.append(self.entry)
+        self.filter = Gtk.DropDown.new_from_strings(["Todo"] + [PROVIDERS[k]["name"] for k in PROVIDER_ORDER])
+        top.append(self.filter)
+        button = Gtk.Button(label="Buscar")
+        button.add_css_class("suggested-action")
+        button.connect("clicked", lambda *_: self.do_search())
+        top.append(button)
+        self.spinner = Gtk.Spinner()
+        top.append(self.spinner)
+        self.append(top)
+        self.status = label("Busca en todas las tiendas a la vez.", "section-sub")
+        self.status.set_margin_start(20)
+        self.append(self.status)
+        scroller = Gtk.ScrolledWindow(vexpand=True)
+        self.results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.results.set_margin_start(20)
+        self.results.set_margin_end(20)
+        self.results.set_margin_bottom(20)
+        scroller.set_child(self.results)
+        self.append(scroller)
+
+    def set_query(self, query):
+        self.entry.set_text(query)
+        self.do_search()
+
+    def do_search(self):
+        query = self.entry.get_text().strip()
+        if not query:
+            return
+        self.seq += 1
+        seq = self.seq
+        selected = self.filter.get_selected()
+        keys = enabled_providers()
+        if selected > 0 and selected - 1 < len(PROVIDER_ORDER):
+            keys = [PROVIDER_ORDER[selected - 1]]
+        else:
+            keys = enabled_providers()
+        self.status.set_text("Buscando en " + ", ".join(PROVIDERS[k]["name"] for k in keys) + "…")
+        self.spinner.start()
+        self.clear()
+        threading.Thread(target=self.worker, args=(seq, query, keys), daemon=True).start()
+
+    def worker(self, seq, query, keys):
+        results = {}
+        with ThreadPoolExecutor(max_workers=max(1, len(keys))) as pool:
+            futures = {pool.submit(SEARCH_FUNCS[key], query): key for key in keys}
+            for future in as_completed(futures):
+                key = futures[future]
+                try:
+                    results[key] = future.result()
+                except Exception:
+                    results[key] = []
+        GLib.idle_add(self.show_results, seq, results)
+
+    def clear(self):
+        child = self.results.get_first_child()
+        while child:
+            nxt = child.get_next_sibling()
+            self.results.remove(child)
+            child = nxt
+
+    def show_results(self, seq, results):
+        if seq != self.seq:
+            return False
+        self.spinner.stop()
+        total = sum(len(v) for v in results.values())
+        self.status.set_text(f"{total} resultados" if total else "Sin resultados.")
+        for key in PROVIDER_ORDER:
+            items = results.get(key) or []
+            if not items:
+                continue
+            header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            header.set_margin_top(8)
+            header.append(label(PROVIDERS[key]["name"], "section-title"))
+            header.append(label(f"{len(items)}", "section-sub"))
+            self.results.append(header)
+            for item in items:
+                self.results.append(ResultRow(item, self.window))
+        return False
+
+
+class StoresPage(Gtk.Box):
+    def __init__(self, window):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.window = window
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(20)
+        content.set_margin_bottom(24)
+        content.set_margin_start(24)
+        content.set_margin_end(24)
+        scroll.set_child(content)
+        self.append(scroll)
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        titles.set_hexpand(True)
+        titles.append(label("Tiendas", "hero-title"))
+        titles.append(label("Sistema, Flatpak, AUR, Steam, Epic, Play Store y Windows", "hero-sub"))
+        header.append(titles)
+        add = Gtk.Button(label="Añadir tienda Flatpak")
+        add.add_css_class("suggested-action")
+        add.connect("clicked", lambda *_: self.window.add_store_dialog())
+        header.append(add)
+        apk = Gtk.Button(label="Instalar APK Android")
+        apk.connect("clicked", lambda *_: self.window.install_apk_dialog())
+        header.append(apk)
+        content.append(header)
+        for key in PROVIDER_ORDER:
+            content.append(ProviderTile(key, self.window, with_switch=True))
+        info = label("Para repositorios del sistema, usa LNX Shell o pacman con tu contraseña. "
+                     "Las tiendas Flatpak adicionales se añaden por URL y quedan disponibles en la búsqueda.",
+                     "section-sub", wrap=True)
+        content.append(info)
+
+
+class LibraryPage(Gtk.Box):
+    def __init__(self, window):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.window = window
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(20)
+        content.set_margin_bottom(24)
+        content.set_margin_start(24)
+        content.set_margin_end(24)
+        scroll.set_child(content)
+        self.append(scroll)
+        content.append(label("Biblioteca", "hero-title"))
+        content.append(label("Lo que ya tienes instalado", "hero-sub"))
+        self.flat = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.steam = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        content.append(label("Flatpak", "section-title"))
+        content.append(self.flat)
+        content.append(label("Juegos de Steam", "section-title"))
+        content.append(self.steam)
+        threading.Thread(target=self.load, daemon=True).start()
+
+    def load(self):
+        flat = flatpak_library()
+        steam = steam_library()
+        GLib.idle_add(self.fill_flat, flat)
+        GLib.idle_add(self.fill_steam, steam)
+
+    def fill_flat(self, items):
+        if not items:
+            self.flat.append(label("No hay apps Flatpak instaladas.", "section-sub"))
+            return False
+        for app_id, name, version in items:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            row.append(provider_art("flatpak"))
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            text.set_hexpand(True)
+            text.append(label(name, "result-title"))
+            text.append(label(version or app_id, "result-meta"))
+            row.append(text)
+            b = Gtk.Button(label="Abrir")
+            b.connect("clicked", lambda *_, a=app_id: subprocess.Popen(["flatpak", "run", a]))
+            row.append(b)
+            self.flat.append(row)
+        return False
+
+    def fill_steam(self, items):
+        if not items:
+            self.steam.append(label("No se encontraron juegos de Steam.", "section-sub"))
+            return False
+        for appid, name, _ in items:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            row.append(provider_art("steam"))
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+            text.set_hexpand(True)
+            text.append(label(name, "result-title"))
+            text.append(label(f"AppID {appid}", "result-meta"))
+            row.append(text)
+            b = Gtk.Button(label="Jugar")
+            b.connect("clicked", lambda *_, a=appid: subprocess.Popen(["steam", f"steam://rungameid/{a}"]))
+            row.append(b)
+            self.steam.append(row)
+        return False
+
+
+# ---------------------------------------------------------------- ventana
 
 class StoreWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="LNX Store")
-        self.set_default_size(880, 680)
+        self.set_default_size(1180, 780)
         self.set_icon_name("lnx-store")
-        self.items = []
-        self._query = None
-        if "--query" in sys.argv:
-            try:
-                self._query = sys.argv[sys.argv.index("--query") + 1]
-            except IndexError:
-                self._query = None
-
+        self.search_seq = 0
+        self.build_css()
+        root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        root.append(self.build_sidebar())
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.header = Adw.HeaderBar()
+        self.header_title = Adw.WindowTitle(title="Descubrir", subtitle="LNX Store · Nova")
+        self.header.set_title_widget(self.header_title)
+        search_button = Gtk.Button.new_from_icon_name("system-search-symbolic")
+        search_button.set_tooltip_text("Buscar")
+        search_button.connect("clicked", lambda *_: self.select_nav("search"))
+        self.header.pack_start(search_button)
+        content.append(self.header)
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.home = HomePage(self)
+        self.search = SearchPage(self)
+        self.stores = StoresPage(self)
+        self.library = LibraryPage(self)
+        self.stack.add_named(self.home, "home")
+        self.stack.add_named(self.search, "search")
+        self.stack.add_named(self.stores, "stores")
+        self.stack.add_named(self.library, "library")
+        content.append(self.stack)
         self.toast_overlay = Adw.ToastOverlay()
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        header = Adw.HeaderBar()
-        title = Adw.WindowTitle(title="LNX Store", subtitle="Sistema · Flatpak · Comunidad")
-        header.set_title_widget(title)
-        box.append(header)
+        self.toast_overlay.set_child(content)
+        root.append(self.toast_overlay)
+        self.toast_overlay.set_hexpand(True)
+        self.set_content(root)
+        self.select_nav("home")
+        if QUERY:
+            self.select_nav("search")
+            GLib.idle_add(self.search.set_query, QUERY)
 
+    def build_css(self):
         css = Gtk.CssProvider()
         css.load_from_data(b"""
-            .lnx-hero {
-                background-image: linear-gradient(135deg, #07152b 0%, #0a2240 55%, #123a66 100%);
-                border-radius: 18px;
-            }
-            .lnx-hero-title { font-size: 30px; font-weight: 800; color: #f8fafc; }
-            .lnx-hero-sub { color: #9fb6cc; font-size: 14px; }
-            .lnx-chip { border-radius: 999px; padding: 6px 14px; }
-            .lnx-provider { font-weight: 600; color: #38bdf8; }
+        window { background-color: #050912; }
+        .sidebar { background-color: #070c17; border-right: 1px solid #14233d; }
+        .brand { font-size: 22px; font-weight: 800; color: #f8fafc; }
+        .brand-sub { font-size: 10px; font-weight: 700; color: #22d3ee; letter-spacing: 3px; }
+        .nav-row { border-radius: 12px; padding: 4px 8px; }
+        .nav-row:selected { background-color: #12294a; }
+        .nav-label { font-weight: 600; color: #c9d7e8; }
+        .nav-icon { color: #8ba3c0; }
+        .sidebar-footer { color: #7f96b3; font-size: 11px; }
+        .hero-overlay { background-image: linear-gradient(90deg, rgba(3,7,18,0.96) 0%, rgba(3,7,18,0.62) 55%, rgba(3,7,18,0.10) 100%); border-radius: 20px; }
+        .hero-title { font-size: 32px; font-weight: 800; color: #ffffff; }
+        .hero-sub { color: #b7c9de; font-size: 14px; }
+        .section-title { font-size: 19px; font-weight: 800; color: #f8fafc; }
+        .section-sub { color: #8ba3c0; font-size: 12px; }
+        .store-card { background-color: #0b1424; border: 1px solid #16243d; border-radius: 16px; padding: 0; }
+        .store-card:hover { border-color: #22d3ee; background-color: #101f36; }
+        .store-card label { color: #e6eefb; }
+        .card-art { border-radius: 14px 14px 0 0; }
+        .art-system { background-image: linear-gradient(135deg,#123a6b,#2f81f7); }
+        .art-flatpak { background-image: linear-gradient(135deg,#164e63,#38bdf8); }
+        .art-aur { background-image: linear-gradient(135deg,#4c1d95,#a855f7); }
+        .art-steam { background-image: linear-gradient(135deg,#0b1b2b,#66c0f4); }
+        .art-epic { background-image: linear-gradient(135deg,#1e1b4b,#a78bfa); }
+        .art-play { background-image: linear-gradient(135deg,#064e3b,#34a853); }
+        .art-windows { background-image: linear-gradient(135deg,#003a70,#0078d4); }
+        .art-initial { font-size: 44px; font-weight: 800; color: rgba(255,255,255,0.85); }
+        .card-title { font-weight: 700; font-size: 13px; color: #f8fafc; }
+        .card-desc { font-size: 11px; color: #93a9c4; }
+        .price { color: #22d3ee; font-weight: 700; font-size: 12px; }
+        .prov-badge { font-size: 9px; font-weight: 800; border-radius: 999px; padding: 2px 7px; letter-spacing: 1px; }
+        .prov-system { background-color: #123a6b; color: #8ec5ff; }
+        .prov-flatpak { background-color: #164e63; color: #67e8f9; }
+        .prov-aur { background-color: #4c1d95; color: #d8b4fe; }
+        .prov-steam { background-color: #0b1b2b; color: #66c0f4; }
+        .prov-epic { background-color: #2e1065; color: #c4b5fd; }
+        .prov-play { background-color: #064e3b; color: #86efac; }
+        .prov-windows { background-color: #003a70; color: #7dd3fc; }
+        .result-row { background-color: #0b1424; border: 1px solid #16243d; border-radius: 14px; padding: 8px; }
+        .result-row:hover { border-color: #22d3ee; }
+        .result-title { font-weight: 700; color: #f8fafc; }
+        .result-meta { color: #8ba3c0; font-size: 11px; }
+        .result-desc { color: #93a9c4; font-size: 11px; }
+        .provider-tile { background-color: #0b1424; border: 1px solid #16243d; border-radius: 16px; padding: 12px; }
+        .provider-tile:hover { border-color: #22d3ee; }
+        .provider-name { font-weight: 700; color: #f8fafc; }
+        .provider-status-ok { color: #34d399; font-size: 11px; }
+        .provider-status-off { color: #f59e0b; font-size: 11px; }
+        .provider-circle { border-radius: 999px; }
+        .circle-system { background-color: #2f81f7; }
+        .circle-flatpak { background-color: #38bdf8; }
+        .circle-aur { background-color: #a855f7; }
+        .circle-steam { background-color: #66c0f4; }
+        .circle-epic { background-color: #a78bfa; }
+        .circle-play { background-color: #34a853; }
+        .circle-windows { background-color: #0078d4; }
+        .circle-letter { color: #ffffff; font-weight: 800; font-size: 18px; }
+        .details-title { font-size: 26px; font-weight: 800; color: #f8fafc; }
+        .details-desc { font-size: 13px; color: #b7c9de; }
+        .suggested-action { background-color: #0ea5e9; color: #ffffff; }
         """)
         Gtk.StyleContext.add_provider_for_display(
             self.get_display(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        hero.add_css_class("lnx-hero")
-        hero.set_margin_top(12)
-        hero.set_margin_start(12)
-        hero.set_margin_end(12)
-        hero.set_margin_bottom(6)
-        hero.set_size_request(-1, 140)
-        hero_title = Gtk.Label(label="LNX Store", xalign=0)
-        hero_title.add_css_class("lnx-hero-title")
-        hero_title.set_margin_start(22)
-        hero_title.set_margin_top(24)
-        hero_sub = Gtk.Label(label="Aplicaciones, juegos y herramientas para tu LNX OS", xalign=0)
-        hero_sub.add_css_class("lnx-hero-sub")
-        hero_sub.set_margin_start(22)
-        hero.append(hero_title)
-        hero.append(hero_sub)
-        box.append(hero)
-
-        chips = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        chips.set_margin_start(12)
-        chips.set_margin_end(12)
-        chips.set_margin_top(6)
-        for label, query in [("Gaming", "steam"), ("Android", "waydroid"),
-                             ("Windows", "wine"), ("Internet", "firefox")]:
-            chip = Gtk.Button(label=label)
-            chip.add_css_class("lnx-chip")
-            chip.connect("clicked", lambda _b, q=query: self.quick_search(q))
-            chips.append(chip)
-        box.append(chips)
-
-        search_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        search_box.set_margin_top(10)
-        search_box.set_margin_start(12)
-        search_box.set_margin_end(12)
-        self.entry = Gtk.SearchEntry(placeholder_text="Buscar apps y paquetes…")
-        self.entry.set_hexpand(True)
-        self.entry.connect("activate", lambda *_: self.search())
-        search_box.append(self.entry)
-        self.provider = Gtk.DropDown.new_from_strings(["Todos", "Sistema", "Flatpak", "Comunidad"])
-        search_box.append(self.provider)
-        btn = Gtk.Button(label="Buscar")
-        btn.connect("clicked", lambda *_: self.search())
-        search_box.append(btn)
-        self.spinner = Gtk.Spinner()
-        search_box.append(self.spinner)
-        box.append(search_box)
-
-        self.status = Gtk.Label(label="Escribe, elige una categoría o pulsa Buscar")
-        self.status.set_margin_top(6)
-        self.status.set_margin_bottom(6)
-        self.status.add_css_class("dim-label")
-        box.append(self.status)
-
-        scroll = Gtk.ScrolledWindow(vexpand=True)
-        self.listbox = Gtk.ListBox()
-        self.listbox.set_selection_mode(Gtk.SelectionMode.NONE)
-        scroll.set_child(self.listbox)
-        box.append(scroll)
-        self.toast_overlay.set_child(box)
-        self.set_content(self.toast_overlay)
-        if self._query:
-            self.entry.set_text(self._query)
-            self.search()
-
-    def quick_search(self, query):
-        self.entry.set_text(query)
-        self.search()
-
-
-    def search(self):
-        query = self.entry.get_text().strip()
-        if not query:
-            return
-        self.status.set_text("Buscando…")
-        self.spinner.start()
-        self.clear()
-        threading.Thread(target=self._search_thread, args=(query,), daemon=True).start()
-
-    def _search_thread(self, query):
-        selected = self.provider.get_selected()
-        items = []
-        if selected in (0, 1):
-            items += search_pacman(query)
-        if selected in (0, 2):
-            items += search_flatpak(query)
-        if selected in (0, 3):
-            items += search_aur(query)
-        GLib.idle_add(self.show_results, items)
-
-    def clear(self):
-        child = self.listbox.get_first_child()
-        while child:
-            nxt = child.get_next_sibling()
-            self.listbox.remove(child)
-            child = nxt
-
-    def show_results(self, items):
-        self.items = items
-        self.spinner.stop()
-        if not items:
-            self.status.set_text("Sin resultados.")
-            return
-        self.status.set_text(f"{len(items)} resultados")
-        for item in items:
+    def build_sidebar(self):
+        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        sidebar.add_css_class("sidebar")
+        sidebar.set_size_request(224, -1)
+        sidebar.set_margin_top(18)
+        sidebar.set_margin_bottom(18)
+        brand = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        brand.set_margin_start(16)
+        brand.set_margin_end(16)
+        logo = Gtk.Image.new_from_file("/usr/share/pixmaps/lnx-logo.png")
+        logo.set_pixel_size(42)
+        brand.append(logo)
+        names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        names.append(label("LNX Store", "brand"))
+        names.append(label("UNIVERSAL", "brand-sub"))
+        brand.append(names)
+        sidebar.append(brand)
+        self.nav = Gtk.ListBox()
+        self.nav.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.nav.add_css_class("navigation-sidebar")
+        self.nav.connect("row-selected", self.on_nav_selected)
+        self.nav_rows = {}
+        nav_items = [("home", "view-grid-symbolic", "Descubrir"),
+                     ("search", "system-search-symbolic", "Buscar"),
+                     ("library", "folder-symbolic", "Biblioteca"),
+                     ("stores", "system-software-install-symbolic", "Tiendas")]
+        for key, icon, title in nav_items:
             row = Gtk.ListBoxRow()
-            h = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            h.set_margin_top(8)
-            h.set_margin_bottom(8)
-            h.set_margin_start(10)
-            h.set_margin_end(10)
-            icon = Gtk.Image.new_from_icon_name("system-software-install")
-            icon.set_pixel_size(32)
-            h.append(icon)
-            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            text.set_hexpand(True)
-            name = Gtk.Label(label=item["name"], xalign=0)
-            name.add_css_class("heading")
-            provider = PROVIDER_LABELS.get(item["provider"], item["provider"])
-            version = f" · {item['version']}" if item.get("version") else ""
-            desc = Gtk.Label(label=f"{provider}{version}", xalign=0)
-            desc.add_css_class("lnx-provider")
-            d = Gtk.Label(label=item["desc"][:140], xalign=0)
-            d.set_wrap(True)
-            text.append(name)
-            text.append(desc)
-            text.append(d)
-            h.append(text)
-            install = Gtk.Button(label="Instalar")
-            install.connect("clicked", lambda _b, it=item: self.install(it))
-            h.append(install)
-            row.set_child(h)
-            self.listbox.append(row)
-        return False
+            row.add_css_class("nav-row")
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            box.set_margin_top(8)
+            box.set_margin_bottom(8)
+            box.set_margin_start(10)
+            box.set_margin_end(10)
+            image = Gtk.Image.new_from_icon_name(icon)
+            image.add_css_class("nav-icon")
+            box.append(image)
+            box.append(label(title, "nav-label"))
+            row.set_child(box)
+            row.nav_key = key
+            self.nav.append(row)
+            self.nav_rows[key] = row
+        sidebar.append(self.nav)
+        spacer = Gtk.Box()
+        spacer.set_vexpand(True)
+        sidebar.append(spacer)
+        add = Gtk.Button(label="+ Añadir tienda")
+        add.add_css_class("flat")
+        add.set_margin_start(12)
+        add.set_margin_end(12)
+        add.connect("clicked", lambda *_: self.add_store_dialog())
+        sidebar.append(add)
+        version = label(f"LNX Store {VERSION} · Nova", "sidebar-footer", xalign=0.5)
+        version.set_margin_bottom(6)
+        sidebar.append(version)
+        return sidebar
 
-    def install(self, item):
-        self.status.set_text(f"Instalando {item['name']} ({PROVIDER_LABELS.get(item['provider'], item['provider'])})…")
-        self.spinner.start()
-        threading.Thread(target=self._install_thread, args=(item,), daemon=True).start()
+    def on_nav_selected(self, _listbox, row):
+        if row is None:
+            return
+        key = getattr(row, "nav_key", "home")
+        if hasattr(self, "stack"):
+            self.stack.set_visible_child_name(key)
+        titles = {"home": ("Descubrir", "LNX Store · Nova"),
+                  "search": ("Buscar", "Todas las tiendas"),
+                  "library": ("Biblioteca", "Lo que ya tienes"),
+                  "stores": ("Tiendas", "Conecta y añade")}
+        if hasattr(self, "header_title"):
+            title, subtitle = titles.get(key, ("LNX Store", ""))
+            self.header_title.set_title(title)
+            self.header_title.set_subtitle(subtitle)
+        if key == "search":
+            GLib.idle_add(self.search.entry.grab_focus)
 
-    def _install_thread(self, item):
-        ok, log = install_item(item)
-        GLib.idle_add(self.after_install, item, ok, log)
+    def select_nav(self, key):
+        row = self.nav_rows.get(key)
+        if row is not None:
+            self.nav.select_row(row)
 
-    def after_install(self, item, ok, log):
-        self.spinner.stop()
-        if ok:
-            self.status.set_text(f"{item['name']} instalado correctamente.")
-            toast = Adw.Toast.new(f"{item['name']} instalado")
-        else:
-            self.status.set_text(f"Error instalando {item['name']}. Revisa el proveedor.")
-            toast = Adw.Toast.new(f"No se pudo instalar {item['name']}")
-            print(log)
-        toast.set_timeout(3)
-        self.toast_overlay.add_toast(toast)
-        return False
+    def show_details(self, item):
+        DetailsWindow(self, item).present()
+
+    def act(self, item):
+        toast(self, f"Procesando {item['name']}…")
+        threading.Thread(target=self._act_worker, args=(item,), daemon=True).start()
+
+    def _act_worker(self, item):
+        ok, msg = perform_action(item)
+        GLib.idle_add(toast, self, msg)
+
+    def provider_action(self, key):
+        if key == "flatpak":
+            self.add_store_dialog()
+            return
+        if key == "steam":
+            ok, _ = provider_status("steam")
+            if not ok:
+                self.act(make_item("system", "steam", "Steam", action=""))
+            else:
+                subprocess.Popen(["steam"])
+            return
+        if key == "epic":
+            self.act(make_item("epic", "heroic", "Heroic", action="open_heroic" if heroic_ready() else "install_heroic"))
+            return
+        if key == "play":
+            ok, _ = waydroid_info()
+            self.act(make_item("play", "store", "Play Store", action="play_store" if ok else "config_play"))
+            return
+        if key == "windows":
+            self.act(make_item("windows", "cmd", "LNX CMD", action="run_cmd"))
+            return
+        self.select_nav("search")
+
+    def set_provider(self, key, active):
+        if key in CFG["enabled"] and not active:
+            CFG["enabled"].remove(key)
+        elif key not in CFG["enabled"] and active:
+            CFG["enabled"].append(key)
+        save_config(CFG)
+
+    def install_apk_dialog(self):
+        dialog = Gtk.FileDialog(title="Instalar APK en Android")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        apk_filter = Gtk.FileFilter()
+        apk_filter.set_name("APK")
+        apk_filter.add_pattern("*.apk")
+        filters.append(apk_filter)
+        dialog.set_filters(filters)
+        dialog.open(self, None, self._on_apk_chosen)
+
+    def _on_apk_chosen(self, dialog, result):
+        try:
+            selected = dialog.open_finish(result)
+        except Exception:
+            return
+        path = selected.get_path() if selected is not None else None
+        if not path:
+            return
+        self.act(make_item("play", "apk", Path(path).name, action="install_apk",
+                           extra={"path": path}))
+
+    def add_store_dialog(self):
+        dialog = Adw.MessageDialog(transient_for=self, heading="Añadir tienda Flatpak",
+                                   body="Añade un remoto Flatpak por URL. Se usará en la búsqueda y en los resultados.")
+        name = Gtk.Entry(placeholder_text="Nombre (ej. flathub-beta)")
+        url = Gtk.Entry(placeholder_text="URL del remoto Flatpak")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.append(name)
+        box.append(url)
+        dialog.set_extra_child(box)
+        dialog.add_response("cancel", "Cancelar")
+        dialog.add_response("add", "Añadir")
+        dialog.set_response_appearance("add", Adw.ResponseAppearance.SUGGESTED)
+        dialog.connect("response", self.on_add_store_response, name, url)
+        dialog.present()
+
+    def on_add_store_response(self, dialog, response, name, url):
+        if response != "add":
+            return
+        remote = name.get_text().strip()
+        uri = url.get_text().strip()
+        if not remote or not uri:
+            toast(self, "Nombre y URL son obligatorios")
+            return
+        toast(self, f"Añadiendo {remote}…")
+        def worker():
+            r = run(["flatpak", "remote-add", "--user", "--if-not-exists", remote, uri], timeout=120)
+            GLib.idle_add(toast, self, f"{remote} añadido" if r is not None and r.returncode == 0 else "No se pudo añadir el remoto")
+        threading.Thread(target=worker, daemon=True).start()
 
 
 class StoreApp(Adw.Application):
@@ -305,9 +1482,8 @@ class StoreApp(Adw.Application):
         self.connect("activate", self.on_activate)
 
     def on_activate(self, app):
-        win = StoreWindow(app)
-        win.present()
+        StoreWindow(self).present()
 
 
 if __name__ == "__main__":
-    StoreApp().run()
+    StoreApp().run(sys.argv)
