@@ -143,3 +143,10 @@ Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-ln
 - Tour neutralizado además con `NoExtract` (binario y entrada de aplicaciones).
 - Validado en live: GNOME con escritorio Windows, `lnx status` con pacman/Flatpak/Wine/Waydroid/AUR OK, `paru 2.2.1`, `archinstall 4.5`, scripts `lnx-*` presentes y binder **no cargado** al boot con módulo DKMS disponible.
 - Pendiente inmediato: rebuild con el fix dconf y verificación de que el welcome ya no aparece; después, QA de instalación real.
+
+### Cierre del release
+
+- Build final con el fix dconf: **exit 0**, ISO **2.91 GB**, SHA256 `e75f95e2…0607ce`; copia a Windows y hash verificados.
+- Validado en live: **sin welcome**, `gsettings` devuelve `'999.0'`, sin entrada de Tour en aplicaciones, binder no cargado y **LNX Store con 58 resultados** de Firefox.
+- **Release `v0.1` (MVP live)** etiquetado. Capturas: `fase6-release-desktop-final.png` y `fase6-release-store.png`.
+- Pendiente: QA de instalación/hardware, empaquetar `lnx-suite` y aplicarla post-instalación con `archinstall custom_commands`.

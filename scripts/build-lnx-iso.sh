@@ -116,7 +116,7 @@ if ! cp -v "$OUT"/lnx-os-*.iso "$REPO/build/iso/"; then
     rm -f "$REPO/build/iso"/lnx-os-*.iso
     echo "AVISO: copia 9p falló; la ISO queda en $OUT (copiar por UNC desde Windows)."
 fi
-sha256sum "$OUT"/lnx-os-*.iso | tee "$REPO/build/iso/lnx-os.sha256" || true
+(cd "$OUT" && sha256sum lnx-os-*.iso) | tee "$REPO/build/iso/lnx-os.sha256" || true
 
 echo "==> Limpieza"
 pkill -f "python3 -m http.server 8765" 2>/dev/null || true

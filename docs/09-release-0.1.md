@@ -58,5 +58,6 @@
 
 ## Verificación
 
-- SHA256 de la ISO en `build/iso/lnx-os.sha256`.
-- Capturas en `docs/screenshots/`.
+- **SHA256:** `e75f95e2e615b18f7d9935155039c334c611109835b29ca304b84ddebd0607ce` (2.91 GB)
+- Archivo de checksum: `build/iso/lnx-os.sha256`
+- Capturas: `docs/screenshots/fase6-release-desktop-final.png` y `docs/screenshots/fase6-release-store.png`

@@ -82,13 +82,13 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 - [x] Instalador elegido: **archinstall wrapper** (`lnx-install` + app)
 - [x] ISO combinada Fase 5+6 (2.91 GB) y arranque validado en QEMU
 - [x] Windows por defecto + macOS conmutable; binder bajo demanda (sin crash al boot)
+- [x] Release `0.1` — MVP live (2.91 GB, SHA256 `e75f95e2…`)
 - [ ] Calamares (descartado por decisión: archinstall wrapper)
 - [ ] Branding final: Plymouth, logo y tema GDM
 - [ ] QA en hardware real e instalación de extremo a extremo
-- [ ] Release `0.1`
 
 **Criterio de salida:** ISO instalable y reproducible, con gaming, Android y Windows funcionando.
-*(MVP combinado validado; pendiente QA en hardware e instalación completa.)*
+*(MVP live 0.1 validado; pendiente QA de instalación/hardware, capa LNX post-instalación y branding final.)*
 
 ## Fase 7 — Madurez (posterior)
 
