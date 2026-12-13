@@ -1,5 +1,6 @@
 #!/bin/bash
 # Instalador de LNX OS basado en archinstall (wrapper de Fase 6)
+# Aplica la capa LNX (suite, branding, gaming, Android, Windows) vía custom_commands.
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -12,23 +13,80 @@ if ! command -v archinstall >/dev/null 2>&1; then
     exit 1
 fi
 
+HTTP_ROOT=/opt/lnx
+CONFIG=/tmp/lnx-archinstall.json
+
+if [ ! -f "$HTTP_ROOT/repo/lnx-local.db" ]; then
+    echo "AVISO: no se encontró el repo local en $HTTP_ROOT/repo."
+    echo "La instalación continuará, pero la capa LNX podría no aplicarse."
+fi
+if [ ! -x "$HTTP_ROOT/lnx-postinstall.sh" ]; then
+    echo "AVISO: no se encontró $HTTP_ROOT/lnx-postinstall.sh."
+fi
+
+# Servidor local para que el chroot instalado acceda al repo y al script
+pkill -f "http.server 8765" 2>/dev/null || true
+python3 -m http.server 8765 --directory "$HTTP_ROOT" >/tmp/lnx-http.log 2>&1 &
+HTTP_PID=$!
+cleanup() { kill "$HTTP_PID" 2>/dev/null || true; }
+trap cleanup EXIT INT TERM
+sleep 1
+
+if ! curl -fsS "http://127.0.0.1:8765/lnx-postinstall.sh" -o /dev/null 2>/dev/null; then
+    echo "ERROR: no se pudo iniciar el servidor local en el puerto 8765."
+    echo "Revisa /tmp/lnx-http.log."
+    read -rp "Pulsa Enter para salir..."
+    exit 1
+fi
+
+# El pacman del live no debe heredarse con [lnx-local]: el target no tiene
+# /opt/lnx/repo. El script post-install añade el repo temporal por HTTP.
+if grep -q '^\[lnx-local\]' /etc/pacman.conf; then
+    awk '
+        /^\[lnx-local\]/ {skip=1; next}
+        skip && /^\[/ {skip=0}
+        skip {next}
+        {print}
+    ' /etc/pacman.conf > /tmp/pacman-lnx-live.conf
+    mv /tmp/pacman-lnx-live.conf /etc/pacman.conf
+fi
+
+cat > "$CONFIG" <<'JSON'
+{
+  "version": "4.5",
+  "script": "guided",
+  "silent": false,
+  "additional-repositories": ["multilib"],
+  "custom_commands": [
+    "curl -fsSL http://127.0.0.1:8765/lnx-postinstall.sh -o /tmp/lnx-postinstall.sh && bash /tmp/lnx-postinstall.sh"
+  ]
+}
+JSON
+
 clear
 cat <<'EOF'
 ============================================================
   LNX OS — Instalador
 ============================================================
-  Se abrirá archinstall, el instalador guiado de Arch.
+  Se abrirá archinstall con multilib habilitado y un paso
+  final automático que instala la capa LNX:
+
+    - LNX Shell, Store y Migrate
+    - Escritorio, extensiones y ajustes LNX
+    - Gaming (Steam, Lutris, MangoHud, GameMode)
+    - Android (Waydroid + binder bajo demanda)
+    - Windows (Wine, LNX CMD, MS Store experimental)
+    - paru (proveedor AUR)
 
   Recomendaciones:
    - Haz copia de seguridad de tus datos.
    - Si haces dual boot, no borres la partición de Windows.
    - Selecciona el disco correcto antes de formatear.
-   - Elige el perfil de escritorio que prefieras; LNX OS
-     añade su capa de escritorio, tienda y suite después.
+   - Elige el perfil **GNOME** para la experiencia LNX completa.
 
-  Al terminar, reinicia y arranca LNX OS desde el disco.
+  El paso final se ejecuta solo; al terminar, reinicia.
 ============================================================
 EOF
 read -rp "Pulsa Enter para continuar..."
 
-exec archinstall
+archinstall --config "$CONFIG"

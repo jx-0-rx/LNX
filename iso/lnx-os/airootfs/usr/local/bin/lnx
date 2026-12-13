@@ -56,12 +56,13 @@ def bad(text):
 
 
 def os_name():
-    try:
-        for line in Path("/etc/os-release").read_text().splitlines():
-            if line.startswith("PRETTY_NAME="):
-                return line.split("=", 1)[1].strip().strip('"')
-    except OSError:
-        pass
+    for candidate in (Path("/etc/lnx-release"), Path("/etc/os-release")):
+        try:
+            for line in candidate.read_text().splitlines():
+                if line.startswith("PRETTY_NAME="):
+                    return line.split("=", 1)[1].strip().strip('"')
+        except OSError:
+            continue
     return "LNX OS"
 
 

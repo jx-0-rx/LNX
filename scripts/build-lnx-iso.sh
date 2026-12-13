@@ -40,9 +40,13 @@ cat "$REPO/iso/lnx-os/packages.phase5" >> "$PROFILE/packages.x86_64"
 
 echo "==> Repo local AUR"
 LOCALREPO=/home/lnx/repo
+
+echo "==> Construyendo paquetes lnx-suite y lnx-meta"
+bash "$REPO/scripts/build-lnx-suite-pkg.sh"
+
 if ls "$LOCALREPO"/*.pkg.tar.zst >/dev/null 2>&1; then
     if ! grep -q '^\[lnx-local\]' "$PROFILE/pacman.conf"; then
-        printf '\n[lnx-local]\nSigLevel = Optional TrustAll\nServer = http://127.0.0.1:8765\n' >> "$PROFILE/pacman.conf"
+        printf '\n[lnx-local]\nSigLevel = Optional TrustAll\nServer = http://127.0.0.1:8765\nServer = file:///opt/lnx/repo\n' >> "$PROFILE/pacman.conf"
     fi
     pkill -f "python3 -m http.server 8765" 2>/dev/null || true
     (cd "$LOCALREPO" && python3 -m http.server 8765 >/tmp/lnx-repo.log 2>&1 &)
@@ -100,6 +104,12 @@ chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-shell.desktop"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-store.desktop"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-migrate.desktop"
 chmod 644 "$PROFILE/airootfs/usr/share/applications/lnx-install.desktop"
+
+echo "==> Incluyendo repo local en la ISO"
+mkdir -p "$PROFILE/airootfs/opt/lnx/repo"
+cp -a /home/lnx/repo/*.pkg.tar.zst /home/lnx/repo/lnx-local.db /home/lnx/repo/lnx-local.db.tar.gz /home/lnx/repo/lnx-local.files /home/lnx/repo/lnx-local.files.tar.gz "$PROFILE/airootfs/opt/lnx/repo/"
+chmod 755 "$PROFILE/airootfs/opt/lnx/lnx-postinstall.sh"
+chmod 644 "$PROFILE/airootfs/opt/lnx/repo/"*
 
 echo "==> Compilando base dconf del sistema"
 pacman -S --needed --noconfirm dconf >/dev/null
