@@ -92,6 +92,21 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 **Criterio de salida:** ISO instalable y reproducible, con gaming, Android y Windows funcionando.
 *(Instalación completa validada en QEMU con suite, Store y binder bajo demanda; pendiente hardware, firma del repo y branding final.)*
 
+## Fase 6.5 — Identidad LNX 0.2 «Aurora»
+
+- [x] Auditoría de rastros de Arch en os-release, lsb-release, motd, issue, pixmaps, GDM,
+  bootloader y textos de UI
+- [x] `lnx-suite` 0.2 con `lnx-branding-apply`, hook de pacman, logos e iconos propios
+- [x] GDM con fondo/logo LNX, Plymouth, systemd-boot/GRUB y avatar de usuario
+- [x] Rediseño de UI: wallpaper, Inter, panel 44, DING, Store con banner/categorías/toasts
+- [x] `lnx-look` actualizado con wallpaper, acento, fuentes y extensiones
+- [ ] Rebranding del TUI interno de archinstall
+- [ ] Kernel con localversion LNX (eliminar `-arch1-1` de `uname`)
+- [ ] QA visual de la ISO 0.2
+
+**Criterio de salida:** la experiencia visible no muestra branding de Arch y la UI es coherente
+en live e instalado.
+
 ## Fase 7 — Madurez (posterior)
 
 - [ ] Matriz de hardware y reportes `lnx hardware`

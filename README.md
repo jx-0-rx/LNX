@@ -31,6 +31,7 @@ LNX Shell (gestión) · LNX CMD (compatibilidad `cmd.exe`) · LNX Store (tiendas
 - [x] **Fase 4** — Windows + LNX CMD
 - [x] **Fase 5** — LNX Suite (Store, Shell, Migrate) + repo `lnx-suite`/`lnx-meta`
 - [x] **Fase 6** — Producto 0.1 (ISO + instalador archinstall + QA QEMU)
+- [x] **Fase 6.5** — Identidad LNX 0.2 «Aurora» (branding, GDM/Plymouth, UI)
 - [ ] **Fase 7** — Madurez y matriz de hardware
 
 ## Estructura
@@ -54,3 +55,4 @@ build/      Logs de build (ignorado)
 - [LNX Look — experiencia de escritorio](docs/07-ui-experiencia.md)
 - [Notas de LNX OS 0.1](docs/09-release-0.1.md)
 - [Instalador LNX OS (archinstall + lnx-suite)](docs/10-instalador.md)
+- [LNX OS 0.2 — Identidad y UI](docs/11-branding-ui.md)

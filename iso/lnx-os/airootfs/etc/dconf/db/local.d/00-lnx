@@ -42,9 +42,12 @@ stockgs-keep-top-panel=false
 show-activities-button=false
 show-favorites=true
 show-running-apps=true
+extension-version=74
 
 [org/gnome/shell/extensions/arcmenu]
 menu-layout='windows'
+menu-button-icon='lnx-logo'
+menu-button-appearance='Icon'
 
 [org/gnome/shell/extensions/ding]
 show-home=true

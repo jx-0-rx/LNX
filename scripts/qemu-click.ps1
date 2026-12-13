@@ -3,7 +3,8 @@ param(
     [int]$Y = 608,
     [int]$Width = 1280,
     [int]$Height = 800,
-    [int]$Port = 4444
+    [int]$Port = 4444,
+    [int]$HoldMs = 120
 )
 $c = New-Object System.Net.Sockets.TcpClient('127.0.0.1', $Port)
 $s = $c.GetStream()
@@ -17,8 +18,12 @@ Start-Sleep -Milliseconds 200
 while ($s.DataAvailable) { $null = $r.ReadLine() }
 $qx = [int]($X / $Width * 32767)
 $qy = [int]($Y / $Height * 32767)
-$events = '[{"type":"abs","data":{"axis":"x","value":' + $qx + '}},{"type":"abs","data":{"axis":"y","value":' + $qy + '}},{"type":"btn","data":{"down":true,"button":"left"}},{"type":"btn","data":{"down":false,"button":"left"}}]'
-$w.WriteLine('{"execute":"input-send-event","arguments":{"events":' + $events + '}}')
-Start-Sleep -Milliseconds 400
+$move = '[{"type":"abs","data":{"axis":"x","value":' + $qx + '}},{"type":"abs","data":{"axis":"y","value":' + $qy + '}}]'
+$w.WriteLine('{"execute":"input-send-event","arguments":{"events":' + $move + '}}')
+Start-Sleep -Milliseconds 120
+$w.WriteLine('{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":true,"button":"left"}}]}}')
+Start-Sleep -Milliseconds $HoldMs
+$w.WriteLine('{"execute":"input-send-event","arguments":{"events":[{"type":"btn","data":{"down":false,"button":"left"}}]}}')
+Start-Sleep -Milliseconds 200
 $c.Close()
-Write-Output "Clic en $X,$Y"
+Write-Output "Clic en $X,$Y (hold ${HoldMs}ms)"

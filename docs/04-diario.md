@@ -172,3 +172,16 @@ Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-ln
   y TUI de archinstall abierta. Pendiente: firma del repo, branding GDM/Plymouth, Store Instalar
   y Play Store de extremo a extremo, QA en hardware real.
 - Detalle: [10-instalador.md](10-instalador.md).
+
+## 2026-12-13 — LNX OS 0.2 «Aurora»: identidad y UI
+
+- Auditoría de branding: os-release/lsb-release/motd/issue, `arch-release`, pixmaps de Arch,
+  logo de GDM, bootloader y textos «pacman/AUR/Arch base» en la UI.
+- Implementado `lnx-branding-apply` + hook de pacman: os-release LNX, logos, perfil GDM,
+  systemd-boot/GRUB, Plymouth y avatar; reglas tmpfiles para el live.
+- Nuevo wallpaper e iconos propios (Shell, Store, Migrate, CMD, MS Store, Android, Look,
+  Instalar), tipografía Inter, panel de 44 px, iconos de escritorio y favoritos.
+- LNX Store rediseñada: banner, categorías rápidas, spinner, proveedores «Sistema/Comunidad»
+  y toasts. `lnx-look` aplica wallpaper/acento/fuentes/extensiones.
+- Build 0.2 lanzada; pendiente QA visual de GDM/Plymouth/bootloader y de la instalación.
+- Detalle: [11-branding-ui.md](11-branding-ui.md).
