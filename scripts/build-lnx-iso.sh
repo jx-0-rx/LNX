@@ -28,7 +28,7 @@ fi
 
 echo "==> Ocultando GNOME Tour (NoExtract)"
 if ! grep -q '^NoExtract.*gnome-tour' "$PROFILE/pacman.conf"; then
-    sed -i '/^\[options\]/a NoExtract = usr/bin/gnome-tour' "$PROFILE/pacman.conf"
+    sed -i '/^\[options\]/a NoExtract = usr/bin/gnome-tour usr/share/applications/org.gnome.Tour.desktop' "$PROFILE/pacman.conf"
 fi
 
 echo "==> Añadiendo paquetes"
@@ -44,6 +44,7 @@ if ls "$LOCALREPO"/*.pkg.tar.zst >/dev/null 2>&1; then
     if ! grep -q '^\[lnx-local\]' "$PROFILE/pacman.conf"; then
         printf '\n[lnx-local]\nSigLevel = Optional TrustAll\nServer = http://127.0.0.1:8765\n' >> "$PROFILE/pacman.conf"
     fi
+    pkill -f "python3 -m http.server 8765" 2>/dev/null || true
     (cd "$LOCALREPO" && python3 -m http.server 8765 >/tmp/lnx-repo.log 2>&1 &)
     sleep 1
     echo "==> Repo local en http://127.0.0.1:8765"
@@ -111,8 +112,11 @@ mkarchiso -v -w "$WORK" -o "$OUT" "$PROFILE"
 
 echo "==> Copiando ISO al workspace"
 mkdir -p "$REPO/build/iso"
-cp -v "$OUT"/lnx-os-*.iso "$REPO/build/iso/"
-sha256sum "$OUT"/lnx-os-*.iso | tee "$REPO/build/iso/lnx-os.sha256"
+if ! cp -v "$OUT"/lnx-os-*.iso "$REPO/build/iso/"; then
+    rm -f "$REPO/build/iso"/lnx-os-*.iso
+    echo "AVISO: copia 9p falló; la ISO queda en $OUT (copiar por UNC desde Windows)."
+fi
+sha256sum "$OUT"/lnx-os-*.iso | tee "$REPO/build/iso/lnx-os.sha256" || true
 
 echo "==> Limpieza"
 pkill -f "python3 -m http.server 8765" 2>/dev/null || true

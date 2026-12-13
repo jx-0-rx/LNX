@@ -10,7 +10,7 @@
 - GNOME 51 + GDM con autologin live
 - **LNX Look**: preset Windows por defecto y preset macOS conmutable
 - Botones clásicos min/max/cerrar, atajos `Win+E`, `Win+R`, `Ctrl+Shift+Esc`
-- Wallpaper y branding LNX OS, Tour/Software neutralizados
+- Wallpaper y branding LNX OS; welcome de GNOME desactivado por dconf y Tour neutralizado
 - Drivers AMD/Intel, Mesa/Vulkan, PipeWire, NetworkManager, Bluetooth, CUPS, fwupd
 
 ### Gaming
@@ -45,6 +45,7 @@
 - **Anticheat de kernel** no soportado.
 - **Calamares** no incluido (decisión: archinstall wrapper).
 - **QA**: falta prueba de instalación completa y hardware físico real.
+- **Instalación**: el wrapper ejecuta `archinstall`; el sistema instalado recibe Arch + el escritorio elegido. La capa LNX (suite, branding, dconf) vive en el live hasta que `lnx-suite` esté empaquetado y se aplique post-instalación.
 - Repo `lnx-suite` firmado pendiente; suite instalada directamente en la ISO.
 - El aviso de actualización de Dash-to-Panel es cosmético.
 

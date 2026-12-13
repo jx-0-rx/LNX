@@ -134,3 +134,12 @@ Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-ln
 - LNX Migrate: migración local de archivos desde Windows.
 - Botones clásicos minimizar/maximizar/cerrar en GNOME.
 - Decisiones registradas: ADR-011 a ADR-017.
+
+## 2026-12-12/13 — Pulido y release 0.1
+
+- Build de release completada (2.91 GB) pese al fallo cosmético del `cp` por 9p; ISO copiada por UNC y hash verificado.
+- **Diagnóstico del supuesto cuelgue:** la consola VGA se queda en `Probing EDD` porque el kernel solo escribe en `ttyS0`; el arranque sigue por serial y GNOME aparece a los ~2,5–3 min. No es un fallo de la ISO.
+- **Welcome dialog:** no era `gnome-tour`, sino el welcome nativo de GNOME Shell 51. Se desactiva con `org.gnome.shell welcome-dialog-last-shown-version='999.0'` en los defaults dconf.
+- Tour neutralizado además con `NoExtract` (binario y entrada de aplicaciones).
+- Validado en live: GNOME con escritorio Windows, `lnx status` con pacman/Flatpak/Wine/Waydroid/AUR OK, `paru 2.2.1`, `archinstall 4.5`, scripts `lnx-*` presentes y binder **no cargado** al boot con módulo DKMS disponible.
+- Pendiente inmediato: rebuild con el fix dconf y verificación de que el welcome ya no aparece; después, QA de instalación real.
