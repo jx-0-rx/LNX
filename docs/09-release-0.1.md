@@ -64,7 +64,7 @@
 
 ## Verificación
 
-- **SHA256:** se actualiza con la build 0.1.1 (ver `build/iso/lnx-os.sha256`)
+- **SHA256:** `8c0b1f7ceedb6192f206691fa27a5caa3ff298359a1fc25e5f6bf40ac6da40d8` (2.91 GB)
 - Archivo de checksum: `build/iso/lnx-os.sha256`
 - Capturas: `docs/screenshots/fase6-release-desktop-final.png`,
   `fase6-release-store.png`, `fase6-qa-installed-store.png` y `fase6-qa-installed-status.png`

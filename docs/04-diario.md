@@ -168,6 +168,7 @@ Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-ln
     (hasta 15 s) a que el servidor HTTP local esté listo.
 - Capturas QA: `fase6-qa-installed-store.png`, `fase6-qa-installed-status.png`,
   `fase6-qa-gdm.png`, `fase6-qa-checks.png`.
-- Pendiente: rebuild 0.1.1 con el fix de `lnx-install`, firma del repo, branding GDM/Plymouth,
-  Store Instalar y Play Store de extremo a extremo, QA en hardware real.
+- Build 0.1.1 final (SHA256 `8c0b1f7c…`) validada: servidor HTTP del instalador con reintentos
+  y TUI de archinstall abierta. Pendiente: firma del repo, branding GDM/Plymouth, Store Instalar
+  y Play Store de extremo a extremo, QA en hardware real.
 - Detalle: [10-instalador.md](10-instalador.md).
