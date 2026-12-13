@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+# LNX Store — tienda unificada (pacman, Flatpak, AUR) con GTK4/Adwaita
+import json
+import shutil
+import subprocess
+import sys
+import threading
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Gtk, Adw, GLib
+
+APP_ID = "os.lnx.Store"
+VERSION = "0.1"
+
+
+def run(cmd, capture=True):
+    try:
+        return subprocess.run(cmd, text=True, capture_output=capture)
+    except FileNotFoundError:
+        return None
+
+
+def ensure_pacman_db():
+    if Path("/var/lib/pacman/sync/core.db").exists():
+        return True
+    r = subprocess.run(["sudo", "-n", "pacman", "-Sy"], text=True, capture_output=True)
+    if r.returncode == 0:
+        return True
+    r = subprocess.run(["pkexec", "pacman", "-Sy"], text=True, capture_output=True)
+    return r.returncode == 0
+
+
+def search_pacman(query):
+    ensure_pacman_db()
+    r = run(["pacman", "-Ss", query])
+    if not r or r.returncode != 0:
+        return []
+    lines = r.stdout.splitlines()
+    items = []
+    for i in range(0, len(lines), 2):
+        head = lines[i].strip()
+        desc = lines[i + 1].strip() if i + 1 < len(lines) else ""
+        try:
+            full, version = head.split()[0], head.split()[1]
+            repo, name = full.split("/", 1)
+        except (ValueError, IndexError):
+            continue
+        items.append({"provider": "pacman", "id": name, "name": name,
+                      "version": version, "repo": repo, "desc": desc})
+        if len(items) >= 20:
+            break
+    return items
+
+
+def search_flatpak(query):
+    r = run(["flatpak", "search", query, "--columns=application,name,description"])
+    if not r or r.returncode != 0:
+        return []
+    items = []
+    for line in r.stdout.splitlines()[1:]:
+        cols = line.split("\t")
+        if len(cols) < 3:
+            continue
+        items.append({"provider": "Flatpak", "id": cols[0], "name": cols[1],
+                      "version": "", "repo": "Flathub", "desc": cols[2]})
+        if len(items) >= 20:
+            break
+    return items
+
+
+def search_aur(query):
+    try:
+        url = "https://aur.archlinux.org/rpc/v5/search/" + urllib.parse.quote(query)
+        with urllib.request.urlopen(url, timeout=8) as resp:
+            data = json.load(resp)
+        items = []
+        for p in data.get("results", [])[:20]:
+            items.append({"provider": "AUR", "id": p["Name"], "name": p["Name"],
+                          "version": p.get("Version", ""), "repo": "AUR",
+                          "desc": p.get("Description") or ""})
+        return items
+    except Exception:
+        return []
+
+
+def install_item(item):
+    provider = item["provider"]
+    if provider == "pacman":
+        ensure_pacman_db()
+        cmd = ["sudo", "-n", "pacman", "-S", "--needed", "--noconfirm", item["id"]]
+    elif provider == "Flatpak":
+        cmd = ["flatpak", "install", "--user", "-y", "flathub", item["id"]]
+    else:
+        cmd = ["paru", "-S", "--noconfirm", item["id"]]
+    try:
+        r = subprocess.run(cmd, text=True, capture_output=True)
+        if r.returncode != 0 and provider == "pacman":
+            r = subprocess.run(["pkexec", "pacman", "-S", "--needed", "--noconfirm", item["id"]],
+                               text=True, capture_output=True)
+        return r.returncode == 0, (r.stdout + r.stderr)[-800:]
+    except FileNotFoundError:
+        return False, f"Herramienta no encontrada para {provider}"
+
+
+class StoreWindow(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="LNX Store")
+        self.set_default_size(820, 620)
+        self.items = []
+        self._query = None
+        if "--query" in sys.argv:
+            try:
+                self._query = sys.argv[sys.argv.index("--query") + 1]
+            except IndexError:
+                self._query = None
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        header = Adw.HeaderBar()
+        title = Adw.WindowTitle(title="LNX Store", subtitle="pacman · Flatpak · AUR")
+        header.set_title_widget(title)
+        box.append(header)
+
+        search_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        search_box.set_margin_top(12)
+        search_box.set_margin_start(12)
+        search_box.set_margin_end(12)
+        self.entry = Gtk.SearchEntry(placeholder_text="Buscar apps y paquetes…")
+        self.entry.set_hexpand(True)
+        self.entry.connect("activate", lambda *_: self.search())
+        search_box.append(self.entry)
+        self.provider = Gtk.DropDown.new_from_strings(["Todos", "pacman", "Flatpak", "AUR"])
+        search_box.append(self.provider)
+        btn = Gtk.Button(label="Buscar")
+        btn.connect("clicked", lambda *_: self.search())
+        search_box.append(btn)
+        box.append(search_box)
+
+        self.status = Gtk.Label(label="Escribe y pulsa Buscar")
+        self.status.set_margin_top(6)
+        self.status.set_margin_bottom(6)
+        box.append(self.status)
+
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        self.listbox = Gtk.ListBox()
+        self.listbox.set_selection_mode(Gtk.SelectionMode.NONE)
+        scroll.set_child(self.listbox)
+        box.append(scroll)
+        self.set_content(box)
+        if self._query:
+            self.entry.set_text(self._query)
+            self.search()
+
+    def search(self):
+        query = self.entry.get_text().strip()
+        if not query:
+            return
+        self.status.set_text("Buscando…")
+        self.clear()
+        threading.Thread(target=self._search_thread, args=(query,), daemon=True).start()
+
+    def _search_thread(self, query):
+        selected = self.provider.get_selected()
+        items = []
+        if selected in (0, 1):
+            items += search_pacman(query)
+        if selected in (0, 2):
+            items += search_flatpak(query)
+        if selected in (0, 3):
+            items += search_aur(query)
+        GLib.idle_add(self.show_results, items)
+
+    def clear(self):
+        child = self.listbox.get_first_child()
+        while child:
+            nxt = child.get_next_sibling()
+            self.listbox.remove(child)
+            child = nxt
+
+    def show_results(self, items):
+        self.items = items
+        if not items:
+            self.status.set_text("Sin resultados.")
+            return
+        self.status.set_text(f"{len(items)} resultados")
+        for item in items:
+            row = Gtk.ListBoxRow()
+            h = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            h.set_margin_top(8)
+            h.set_margin_bottom(8)
+            h.set_margin_start(10)
+            h.set_margin_end(10)
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            text.set_hexpand(True)
+            name = Gtk.Label(label=item["name"], xalign=0)
+            name.add_css_class("heading")
+            desc = Gtk.Label(label=f'{item["provider"]} · {item["repo"]} {item["version"]}', xalign=0)
+            desc.add_css_class("dim-label")
+            d = Gtk.Label(label=item["desc"][:120], xalign=0)
+            d.set_wrap(True)
+            text.append(name)
+            text.append(desc)
+            text.append(d)
+            h.append(text)
+            install = Gtk.Button(label="Instalar")
+            install.connect("clicked", lambda _b, it=item: self.install(it))
+            h.append(install)
+            row.set_child(h)
+            self.listbox.append(row)
+        return False
+
+    def install(self, item):
+        self.status.set_text(f"Instalando {item['name']} ({item['provider']})…")
+        threading.Thread(target=self._install_thread, args=(item,), daemon=True).start()
+
+    def _install_thread(self, item):
+        ok, log = install_item(item)
+        GLib.idle_add(self.after_install, item, ok, log)
+
+    def after_install(self, item, ok, log):
+        if ok:
+            self.status.set_text(f"{item['name']} instalado correctamente.")
+        else:
+            self.status.set_text(f"Error instalando {item['name']}. Revisa el proveedor.")
+            print(log)
+        return False
+
+
+class StoreApp(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID)
+        self.connect("activate", self.on_activate)
+
+    def on_activate(self, app):
+        win = StoreWindow(app)
+        win.present()
+
+
+if __name__ == "__main__":
+    StoreApp().run()

@@ -1,0 +1,34 @@
+#!/bin/bash
+# Instalador de LNX OS basado en archinstall (wrapper de Fase 6)
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo "$0" "$@"
+fi
+
+if ! command -v archinstall >/dev/null 2>&1; then
+    echo "archinstall no está instalado."
+    read -rp "Pulsa Enter para salir..."
+    exit 1
+fi
+
+clear
+cat <<'EOF'
+============================================================
+  LNX OS — Instalador
+============================================================
+  Se abrirá archinstall, el instalador guiado de Arch.
+
+  Recomendaciones:
+   - Haz copia de seguridad de tus datos.
+   - Si haces dual boot, no borres la partición de Windows.
+   - Selecciona el disco correcto antes de formatear.
+   - Elige el perfil de escritorio que prefieras; LNX OS
+     añade su capa de escritorio, tienda y suite después.
+
+  Al terminar, reinicia y arranca LNX OS desde el disco.
+============================================================
+EOF
+read -rp "Pulsa Enter para continuar..."
+
+exec archinstall

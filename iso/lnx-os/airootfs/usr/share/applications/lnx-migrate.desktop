@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LNX Migrate
+Comment=Migra tus archivos de Windows a LNX OS
+Exec=lnx-migrate
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;

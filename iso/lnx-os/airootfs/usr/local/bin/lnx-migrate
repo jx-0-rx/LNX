@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+# LNX Migrate — migración local desde Windows (CLI + asistente GTK4)
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+VERSION = "0.1"
+CATEGORIES = {
+    "documents": ["Documents", "Documentos"],
+    "desktop": ["Desktop", "Escritorio"],
+    "pictures": ["Pictures", "Imágenes", "Imagenes"],
+    "music": ["Music", "Música", "Musica"],
+    "videos": ["Videos", "Vídeos"],
+    "downloads": ["Downloads", "Descargas"],
+}
+
+
+def run(cmd):
+    try:
+        return subprocess.run(cmd, text=True, capture_output=True)
+    except FileNotFoundError:
+        return None
+
+
+def scan():
+    print("Unidades detectadas:")
+    r = run(["lsblk", "-o", "NAME,FSTYPE,LABEL,MOUNTPOINT,SIZE"])
+    print(r.stdout if r else "lsblk no disponible")
+    print("\nParticiones NTFS:")
+    r = run(["lsblk", "-o", "NAME,FSTYPE,LABEL,MOUNTPOINT,SIZE", "-J"])
+    if r:
+        try:
+            for dev in json.loads(r.stdout).get("blockdevices", []):
+                for child in dev.get("children", []) or []:
+                    if (child.get("fstype") or "").lower() == "ntfs":
+                        print(f"  /dev/{child.get('name')}  {child.get('label') or ''}  -> {child.get('mountpoint') or '(sin montar)'}")
+        except Exception:
+            pass
+
+
+def copy_categories(source, dest, categories, dry=False, log=print):
+    source = Path(os.path.expanduser(source))
+    dest = Path(os.path.expanduser(dest))
+    if not source.is_dir():
+        log(f"Origen no válido: {source}")
+        return 1
+    dest.mkdir(parents=True, exist_ok=True)
+    total = 0
+    report = []
+    for cat in categories:
+        src = None
+        for name in CATEGORIES.get(cat, [cat]):
+            candidate = source / name
+            if candidate.is_dir():
+                src = candidate
+                break
+        if not src:
+            log(f"[{cat}] no encontrado")
+            report.append({"category": cat, "files": 0, "error": "no encontrado"})
+            continue
+        target = dest / cat
+        n = 0
+        if dry:
+            for _, _, files in os.walk(src):
+                n += len(files)
+            log(f"[{cat}] {n} archivos (simulación)")
+        else:
+            try:
+                shutil.copytree(src, target, dirs_exist_ok=True, symlinks=True,
+                                ignore_dangling_symlinks=True)
+                for _, _, files in os.walk(target):
+                    n += len(files)
+                log(f"[{cat}] {n} archivos copiados")
+            except Exception as ex:
+                log(f"[{cat}] error: {ex}")
+                report.append({"category": cat, "files": n, "error": str(ex)})
+                continue
+        total += n
+        report.append({"category": cat, "files": n})
+    log(f"Total: {total} archivos")
+    try:
+        (dest / "lnx-migrate-report.json").write_text(json.dumps(report, indent=2))
+    except OSError:
+        pass
+    return 0
+
+
+def cli_main(args):
+    parser = argparse.ArgumentParser(prog="lnx-migrate", description="Migración local desde Windows")
+    parser.add_argument("--version", action="version", version=f"LNX Migrate {VERSION}")
+    sub = parser.add_subparsers(dest="cmd")
+    sub.add_parser("scan", help="detectar unidades NTFS")
+    cp = sub.add_parser("copy", help="copiar categorías")
+    cp.add_argument("--source", required=True)
+    cp.add_argument("--dest", required=True)
+    cp.add_argument("--categories", default=",".join(CATEGORIES.keys()))
+    cp.add_argument("--dry-run", action="store_true")
+    opts = parser.parse_args(args)
+    if opts.cmd == "scan":
+        scan()
+        return 0
+    if opts.cmd == "copy":
+        cats = [c.strip() for c in opts.categories.split(",") if c.strip()]
+        return copy_categories(opts.source, opts.dest, cats, opts.dry_run)
+    parser.print_help()
+    return 1
+
+
+def gui_main():
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Gtk, Adw, GLib
+
+    class MigrateWindow(Adw.ApplicationWindow):
+        def __init__(self, app):
+            super().__init__(application=app, title="LNX Migrate")
+            self.set_default_size(780, 620)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            header = Adw.HeaderBar()
+            header.set_title_widget(Adw.WindowTitle(title="LNX Migrate", subtitle="Windows → LNX OS"))
+            box.append(header)
+
+            form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            form.set_margin_top(12); form.set_margin_start(12); form.set_margin_end(12)
+            self.source = Gtk.Entry(text="/mnt/windows")
+            self.dest = Gtk.Entry(text=str(Path.home() / "Migrated"))
+            form.append(Adw.ActionRow(title="Origen Windows", subtitle="Monta la partición NTFS y pon su ruta"))
+            form.append(self.source)
+            form.append(Adw.ActionRow(title="Destino en LNX OS"))
+            form.append(self.dest)
+            box.append(form)
+
+            self.checks = {}
+            catbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            catbox.set_margin_top(8); catbox.set_margin_start(12)
+            for cat in CATEGORIES:
+                c = Gtk.CheckButton(label=cat)
+                c.set_active(True)
+                self.checks[cat] = c
+                catbox.append(c)
+            box.append(catbox)
+
+            actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            actions.set_margin_top(8); actions.set_margin_start(12); actions.set_margin_end(12)
+            b1 = Gtk.Button(label="Escanear")
+            b1.connect("clicked", lambda *_: self.scan())
+            b2 = Gtk.Button(label="Migrar")
+            b2.add_css_class("suggested-action")
+            b2.connect("clicked", lambda *_: self.migrate())
+            actions.append(b1); actions.append(b2)
+            box.append(actions)
+
+            self.log = Gtk.TextView(editable=False)
+            sw = Gtk.ScrolledWindow(vexpand=True)
+            sw.set_margin_top(8); sw.set_margin_start(12); sw.set_margin_end(12); sw.set_margin_bottom(12)
+            sw.set_child(self.log)
+            box.append(sw)
+            self.set_content(box)
+
+        def log(self, text):
+            buf = self.log.get_buffer()
+            buf.insert(buf.get_end_iter(), text + "\n")
+            return False
+
+        def scan(self):
+            r = run(["lsblk", "-o", "NAME,FSTYPE,LABEL,MOUNTPOINT,SIZE"])
+            self.log("\n" + (r.stdout if r else "lsblk no disponible"))
+
+        def migrate(self):
+            cats = [c for c, w in self.checks.items() if w.get_active()]
+            src, dst = self.source.get_text(), self.dest.get_text()
+            self.log(f"Iniciando migración {src} → {dst} ({', '.join(cats)})")
+            threading.Thread(target=self._thread, args=(src, dst, cats), daemon=True).start()
+
+        def _thread(self, src, dst, cats):
+            copy_categories(src, dst, cats, False, lambda t: GLib.idle_add(self.log, t))
+
+    class MigrateApp(Adw.Application):
+        def __init__(self):
+            super().__init__(application_id="os.lnx.Migrate")
+            self.connect("activate", lambda app: MigrateWindow(app).present())
+
+    MigrateApp().run()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        sys.exit(cli_main(sys.argv[1:]))
+    if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
+        print("Sin entorno gráfico. Usa: lnx-migrate scan | lnx-migrate copy --source ... --dest ...")
+        sys.exit(1)
+    gui_main()

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=LNX Shell
+Comment=Gestión integral de LNX OS
+Exec=kgx -e lnx
+Icon=utilities-terminal
+Terminal=false
+Categories=System;TerminalEmulator;
