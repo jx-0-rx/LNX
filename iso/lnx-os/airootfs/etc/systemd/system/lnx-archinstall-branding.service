@@ -5,7 +5,7 @@ After=local-fs.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/lnx-archinstall-branding
+ExecStart=/bin/bash /usr/local/bin/lnx-archinstall-branding
 RemainAfterExit=yes
 
 [Install]

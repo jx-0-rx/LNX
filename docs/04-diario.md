@@ -200,3 +200,15 @@ Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-ln
   `cowsay` 16, instalación de `cowsay` desde la Store y diálogo de añadir tienda.
 - Pendiente: QA de la ISO 0.3 instalada (GDM/Plymouth/Store/Play/Epic), hash y tag v0.3.
 - Detalle: [13-lnx-store.md](13-lnx-store.md) y [14-release-0.3.md](14-release-0.3.md).
+
+## 2026-12-13 — QA de LNX OS 0.3 «Nova»
+
+- Instalación UEFI 30 GB con archinstall: RC=0 y post-instalación LNX completada.
+- Destino verificado: os-release 0.3, suite/meta 0.3, systemd-boot «LNX OS (linux)»,
+  Plymouth `lnx`, GDM, avatar y dconf.
+- Live e instalado: Store universal con home Steam/Epic, búsqueda `firefox`/`cowsay`,
+  Tiendas con todos los proveedores e instalación real de `cowsay` vía `pkexec`.
+- Fallos corregidos: logo GDM 512→160, TUI sin bit ejecutable, `/etc/issue` con kernel
+  Arch, wordmark del hero y gesto de fila que abría detalles al pulsar «Instalar».
+- Pendiente: rebuild final con los fixes, QA rápida del ISO y tag v0.3.
+- Detalle: [15-qa-0.3.md](15-qa-0.3.md).

@@ -766,7 +766,16 @@ class ResultRow(Gtk.Box):
         button.connect("clicked", lambda *_: window.act(item))
         self.append(button)
         click = Gtk.GestureClick()
-        click.connect("released", lambda *_: window.show_details(item))
+
+        def _details(gesture, n_press, x, y):
+            found, rect = button.compute_bounds(self)
+            if found:
+                x0, y0 = rect.origin.x, rect.origin.y
+                if x0 <= x <= x0 + rect.size.width and y0 <= y <= y0 + rect.size.height:
+                    return
+            window.show_details(item)
+
+        click.connect("released", _details)
         self.add_controller(click)
 
 
@@ -867,7 +876,10 @@ class HomePage(Gtk.Box):
 
     def build_hero(self):
         overlay = Gtk.Overlay()
-        picture = Gtk.Picture.new_for_filename("/usr/share/backgrounds/lnx/lnx-gdm.png")
+        hero = "/usr/share/backgrounds/lnx/lnx-hero.png"
+        if not Path(hero).exists():
+            hero = "/usr/share/backgrounds/lnx/lnx-gdm.png"
+        picture = Gtk.Picture.new_for_filename(hero)
         picture.set_size_request(-1, 250)
         picture.set_can_shrink(True)
         picture.set_content_fit(Gtk.ContentFit.COVER)

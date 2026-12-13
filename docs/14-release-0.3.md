@@ -2,7 +2,7 @@
 
 **Base:** Arch Linux (rolling) + GNOME 51 + multilib  
 **Fecha:** 2026-12-13  
-**ISO:** `lnx-os-0.3-x86_64.iso` (~2.9 GB)
+**ISO:** `lnx-os-0.3-x86_64.iso` (~3.0 GB, 3 136 176 128 bytes)
 
 ## Destacado
 
@@ -30,6 +30,14 @@ Play Store y Windows**, con:
 - Post-instalación aplica branding, Plymouth, GDM, avatar y servicios.
 - El TUI del instalador muestra textos LNX (LNX OS / LNX Installer).
 
+### QA 0.3
+- Instalación UEFI en disco de 30 GB: `archinstall` **RC=0**, post-instalación completada.
+- GDM/Plymouth/systemd-boot y escritorio Nova validados en el sistema instalado.
+- LNX Store instalada: home, búsqueda universal, Tiendas y `cowsay` instalado con `pkexec`.
+- Defectos corregidos: logo GDM 160×160, TUI ejecutable, `/etc/issue` sin kernel Arch,
+  hero sin wordmark y clic de «Instalar» sin abrir detalles.
+- Detalle completo: [15-qa-0.3.md](15-qa-0.3.md).
+
 ## Limitaciones
 
 - Play Store requiere Waydroid + GApps y cuenta de Google; la Store integra la
@@ -50,6 +58,6 @@ Play Store y Windows**, con:
 
 ## Verificación
 
-- **SHA256:** `PENDIENTE_BUILD_0.3`
+- **SHA256:** `c03a37d6425ea3dc3dd2da91f540006725397bc2c08ce9629d9a8cf0d7c67c9f`
 - Archivo: `build/iso/lnx-os.sha256`
 - Capturas: `docs/screenshots/` (Store Nova, Tiendas, búsqueda, instalado, GDM/Plymouth).

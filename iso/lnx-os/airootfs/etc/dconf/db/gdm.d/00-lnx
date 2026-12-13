@@ -1,5 +1,5 @@
 [org/gnome/login-screen]
-logo='/usr/share/pixmaps/lnx-logo.png'
+logo='/usr/share/pixmaps/lnx-gdm-logo.png'
 
 [org/gnome/desktop/background]
 picture-uri='file:///usr/share/backgrounds/lnx/lnx-gdm.png'
