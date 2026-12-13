@@ -101,8 +101,11 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 - [x] Rediseño de UI: wallpaper, Inter, panel 44, DING, Store con banner/categorías/toasts
 - [x] `lnx-look` actualizado con wallpaper, acento, fuentes y extensiones
 - [x] Rebranding de los textos visibles del TUI de archinstall en el live
+- [x] **LNX Store universal 0.3**: Sistema, Flatpak, AUR, Steam, Epic/Heroic, Play Store,
+  Windows, añadir remotos Flatpak, APK, biblioteca y búsqueda paralela
+- [x] Wallpaper Nova, panel translúcido, ArcMenu con logo LNX e iconos propios
 - [ ] Kernel con localversion LNX (eliminar `-arch1-1` de `uname`)
-- [ ] QA visual de la ISO 0.2
+- [ ] QA visual y de instalación de la ISO 0.3
 
 **Criterio de salida:** la experiencia visible no muestra branding de Arch y la UI es coherente
 en live e instalado.

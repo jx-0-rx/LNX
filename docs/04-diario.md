@@ -186,3 +186,17 @@ Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-ln
 - Build 0.2 lanzada; pendiente QA visual de GDM/Plymouth/bootloader y de la instalación.
 - El live parchea al arrancar los textos visibles del TUI de archinstall (LNX OS/LNX Installer).
 - Detalle: [11-branding-ui.md](11-branding-ui.md).
+
+## 2026-12-13 — LNX OS 0.3 «Nova»: Store universal
+
+- Rediseño completo de la Store: sidebar, home con hero, ofertas Steam con carátulas,
+  gratis Epic, Play Store, apps destacadas, tiendas y biblioteca.
+- Proveedores: Sistema, Flatpak, Comunidad (AUR), Steam, Epic/Heroic, Play Store y Windows.
+- Búsqueda universal paralela + filtro por tienda; instalación de sistema/Flatpak/AUR/Steam.
+- Play Store: abrir/buscar/deep links e instalar APK; asistente Android si falta.
+- Añadir remotos Flatpak desde la UI; switches de proveedores y estados.
+- UI Nova: wallpaper aurora/planeta, panel translúcido, ArcMenu LNX e iconos propios.
+- QA live: ofertas Steam y gratis Epic con imágenes, búsqueda `firefox` 37 resultados,
+  `cowsay` 16, instalación de `cowsay` desde la Store y diálogo de añadir tienda.
+- Pendiente: QA de la ISO 0.3 instalada (GDM/Plymouth/Store/Play/Epic), hash y tag v0.3.
+- Detalle: [13-lnx-store.md](13-lnx-store.md) y [14-release-0.3.md](14-release-0.3.md).
