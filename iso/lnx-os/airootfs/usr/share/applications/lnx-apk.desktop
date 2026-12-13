@@ -5,5 +5,5 @@ Comment=Instala APK, XAPK, APKM o APKS en Waydroid
 Exec=lnx-apk --gui
 Icon=lnx-android
 Terminal=false
-Categories=Utility;PackageManager;
+Categories=Utility;Settings;PackageManager;
 Keywords=apk;android;waydroid;play;

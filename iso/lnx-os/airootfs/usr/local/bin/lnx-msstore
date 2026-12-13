@@ -15,6 +15,12 @@ BASE = Path.home() / ".local/share/lnx/msstore"
 PREFIXES = Path.home() / ".local/share/lnx/wine"
 APPS = Path.home() / ".local/share/applications"
 WINEXE = ("uninstall", "unins", "setup", "install", "update", "crash", "report")
+INSTALLER_WORDS = ("setup", "install", "update", "installer", "unins")
+SYSTEM_DIRS = {
+    "internet explorer", "common files", "windows nt", "windows mail",
+    "windows media player", "windows photo viewer", "windows portable devices",
+    "windows sidebar", "windows defender", "windowsapps",
+}
 
 
 def have(name):
@@ -74,6 +80,8 @@ def detect_launch(prefix):
         for exe in root.rglob("*.exe"):
             low = exe.name.lower()
             if any(word in low for word in WINEXE):
+                continue
+            if any(part.lower() in SYSTEM_DIRS for part in exe.parts):
                 continue
             candidates.append(exe)
     if not candidates:
@@ -138,9 +146,18 @@ def install_installer(pkg, kind):
         cmd = ["wine", str(pkg)]
     print(f"Ejecutando {pkg.name} en {prefix} …")
     r = run(cmd, env=wine_env(prefix))
-    launch = detect_launch(prefix)
+    portable_installer = any(word in pkg.stem.lower() for word in INSTALLER_WORDS)
+    launch = None
+    if kind == "exe" and not portable_installer:
+        # .exe portable: el ejecutable original es la app, no lo que haya en
+        # Program Files (Wine crea iexplore/wordpad por defecto).
+        portable = dest / pkg.name
+        shutil.copy2(pkg, portable)
+        launch = str(portable)
+        print("Ejecutable portable guardado; no se escanea Program Files.")
+    else:
+        launch = detect_launch(prefix)
     if launch is None:
-        # Portátil: conservar el ejecutable en la carpeta de la app.
         portable = dest / pkg.name
         shutil.copy2(pkg, portable)
         launch = str(portable)

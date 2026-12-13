@@ -5,6 +5,6 @@ Comment=Tienda universal: Sistema, Flatpak, Steam, Epic, Play Store y más
 Exec=lnx-store
 Icon=lnx-store
 Terminal=false
-Categories=System;PackageManager;
+Categories=System;Settings;PackageManager;
 Keywords=store;tienda;apps;games;juegos;steam;epic;android;
 StartupWMClass=os.lnx.Store

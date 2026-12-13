@@ -49,6 +49,7 @@ install -Dm644 "$OVERLAY/etc/systemd/system/waydroid-container.service.d/binder.
 install -Dm644 "$OVERLAY/etc/xdg/mimeapps.list" "$F/etc/xdg/mimeapps.list"
 
 chown -R lnx:lnx "$F"
+find "$F" -type d -exec chmod 755 {} + 2>/dev/null || true
 
 chmod 644 "$F/etc/lnx-release"
 chmod 644 "$F/etc/dconf/db/local.d/00-lnx" "$F/etc/dconf/db/gdm.d/00-lnx" \

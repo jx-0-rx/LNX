@@ -5,4 +5,4 @@ Comment=Instala Android y, opcionalmente, Play Store
 Exec=lnx-android-setup
 Icon=lnx-android
 Terminal=true
-Categories=System;Settings;
+Categories=Settings;

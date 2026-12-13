@@ -49,7 +49,7 @@ def main():
         pass
     repo_bad = "lnx-local" in sig and "TrustAll" in sig
     ok("Repo local firmado", not repo_bad,
-       "lnx-local con TrustAll" if repo_bad else "sin repo local sin firma")
+       "lnx-local con TrustAll" if repo_bad else "sin repo local efímero")
 
     sudoers = ""
     for path in Path("/etc/sudoers.d").glob("*"):
@@ -68,7 +68,9 @@ def main():
 
     ok("Flatpak", have("flatpak"), "apps con permisos revisables con flatseal")
     ok("Wine aislado", False, "los .exe corren con acceso al home; usa Bottles/VM")
-    ok("Waydroid", have("waydroid"), "imágenes GApps verificadas y bajo demanda")
+    wd = out(["waydroid", "status"]) if have("waydroid") else ""
+    wd_ready = "Session: RUNNING" in wd
+    ok("Waydroid", wd_ready, "sesión Android activa" if wd_ready else "bajo demanda; revisa imágenes GApps")
 
     print("\nRecomendaciones:")
     print("  - Firma el repo lnx-local y usa SigLevel = Required DatabaseOptional.")

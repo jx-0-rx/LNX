@@ -5,5 +5,5 @@ Comment=Ejecuta instaladores .exe, .msi, .msix y .appx con Wine
 Exec=lnx-msstore gui
 Icon=lnx-msstore
 Terminal=false
-Categories=System;PackageManager;
+Categories=System;Settings;PackageManager;
 Keywords=wine;exe;msi;windows;
