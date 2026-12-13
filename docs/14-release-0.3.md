@@ -60,4 +60,5 @@ Play Store y Windows**, con:
 
 - **SHA256:** `c03a37d6425ea3dc3dd2da91f540006725397bc2c08ce9629d9a8cf0d7c67c9f`
 - Archivo: `build/iso/lnx-os.sha256`
-- Capturas: `docs/screenshots/` (Store Nova, Tiendas, búsqueda, instalado, GDM/Plymouth).
+- Capturas: `docs/screenshots/0.3-*.png` (GDM, Plymouth, escritorio, home de la
+  Store, búsqueda, Tiendas y diálogo polkit).
