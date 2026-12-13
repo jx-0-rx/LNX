@@ -184,4 +184,5 @@ Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-ln
 - LNX Store rediseñada: banner, categorías rápidas, spinner, proveedores «Sistema/Comunidad»
   y toasts. `lnx-look` aplica wallpaper/acento/fuentes/extensiones.
 - Build 0.2 lanzada; pendiente QA visual de GDM/Plymouth/bootloader y de la instalación.
+- El live parchea al arrancar los textos visibles del TUI de archinstall (LNX OS/LNX Installer).
 - Detalle: [11-branding-ui.md](11-branding-ui.md).

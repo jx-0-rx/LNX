@@ -52,8 +52,9 @@ eliminan `arch-release` y dejan la identidad LNX también en el live.
 
 ## Límites actuales
 
-- **TUI de archinstall**: el instalador interno sigue mostrando «Archinstall»/«Arch Linux».
-  Rebrandear su TUI requiere parchear el paquete Python o usar un instalador propio.
+- **TUI de archinstall**: el live parchea los textos visibles (`Arch Linux` → `LNX OS`,
+  `Archinstall` → `LNX Installer`) al arrancar; el binario/comando interno sigue siendo
+  `archinstall`. Un instalador propio eliminaría también esa dependencia.
 - **Kernel**: `uname -r` todavía muestra `-arch1-1`; `lnx status` lo oculta. Un kernel
   propio con `CONFIG_LOCALVERSION="-lnx"` eliminaría el rastro, pero es un cambio mayor.
 - **Paquetes técnicos**: `pacman`, `archlinux-keyring`, URLs de mirrors y metadatos de

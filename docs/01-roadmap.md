@@ -100,7 +100,7 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 - [x] GDM con fondo/logo LNX, Plymouth, systemd-boot/GRUB y avatar de usuario
 - [x] Rediseño de UI: wallpaper, Inter, panel 44, DING, Store con banner/categorías/toasts
 - [x] `lnx-look` actualizado con wallpaper, acento, fuentes y extensiones
-- [ ] Rebranding del TUI interno de archinstall
+- [x] Rebranding de los textos visibles del TUI de archinstall en el live
 - [ ] Kernel con localversion LNX (eliminar `-arch1-1` de `uname`)
 - [ ] QA visual de la ISO 0.2
 

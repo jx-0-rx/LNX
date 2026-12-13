@@ -76,6 +76,7 @@ ln -sf /usr/lib/systemd/system/bluetooth.service      "$WANTS/bluetooth.service"
 ln -sf /usr/lib/systemd/system/systemd-timesyncd.service "$WANTS/systemd-timesyncd.service"
 ln -sf /usr/lib/systemd/system/serial-getty@.service  "$WANTS/serial-getty@ttyS0.service"
 ln -sf /etc/systemd/system/lnx-flathub.service          "$WANTS/lnx-flathub.service"
+ln -sf /etc/systemd/system/lnx-archinstall-branding.service "$WANTS/lnx-archinstall-branding.service"
 
 echo "==> Enmascarando gnome-initial-setup"
 mkdir -p "$PROFILE/airootfs/etc/systemd/user"
@@ -97,6 +98,7 @@ chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-store"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-migrate"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-install"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-branding-apply"
+chmod 755 "$PROFILE/airootfs/usr/local/bin/lnx-archinstall-branding"
 chmod 755 "$PROFILE/airootfs/usr/local/bin/gnome-tour"
 find "$PROFILE/airootfs/usr/share/icons" -type f -exec chmod 644 {} + 2>/dev/null || true
 find "$PROFILE/airootfs/usr/share/plymouth/themes/lnx" -type f -exec chmod 644 {} + 2>/dev/null || true

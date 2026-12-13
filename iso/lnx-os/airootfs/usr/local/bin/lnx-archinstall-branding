@@ -1,0 +1,11 @@
+#!/bin/bash
+# Parchea los textos visibles del TUI de archinstall en el live para mostrarlos como LNX.
+set -euo pipefail
+P=/usr/lib/python3.14/site-packages/archinstall
+[ -d "$P" ] || exit 0
+find "$P" -type f -name '*.py' -print0 | while IFS= read -r -d '' f; do
+    if grep -q -e 'Arch Linux' -e 'Archinstall' "$f" 2>/dev/null; then
+        sed -i 's/Arch Linux/LNX OS/g; s/Archinstall/LNX Installer/g' "$f"
+    fi
+done
+exit 0

@@ -1,0 +1,12 @@
+[Unit]
+Description=Branding del instalador LNX
+Before=gdm.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/lnx-archinstall-branding
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
