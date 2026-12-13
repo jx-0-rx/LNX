@@ -71,24 +71,26 @@ Estrategia: **Arch Linux** aporta el sistema, los paquetes y los drivers; **AUR 
 - [x] **LNX Store** (GTK4): pacman, Flatpak y AUR; sincronización automática de DB; 58 resultados validados
 - [x] **LNX Migrate**: CLI (`scan`/`copy`) + asistente GTK4 por categorías
 - [x] **paru-bin** en el repo local (proveedor AUR) y validado en el live
-- [ ] Repo `lnx` firmado con paquetes `lnx-suite`, `lnx-meta` y `lnx-branding`
+- [x] Repo local `lnx-local` con `lnx-suite`, `lnx-meta`, `paru-bin`, binder y extensiones AUR
+- [ ] Firma del repo y canal remoto estable/beta
 - [ ] Canales de actualización estable/beta
 
 **Criterio de salida:** instalar/actualizar desde el repo propio y migrar un perfil Windows de prueba.
-*(Store/Shell/Migrate validados; falta empaquetar la suite y firmar el repo.)*
+*(Suite empaquetada e instalada en QA; falta firmar el repo y publicarlo remoto.)*
 
 ## Fase 6 — Producto 0.1
 
 - [x] Instalador elegido: **archinstall wrapper** (`lnx-install` + app)
 - [x] ISO combinada Fase 5+6 (2.91 GB) y arranque validado en QEMU
 - [x] Windows por defecto + macOS conmutable; binder bajo demanda (sin crash al boot)
-- [x] Release `0.1` — MVP live (2.91 GB, SHA256 `e75f95e2…`)
+- [x] **QA de instalación en QEMU**: UEFI, disco 30 GB, archinstall + `lnx-meta`
+- [x] Release `0.1` MVP live y `0.1.1` con instalador integrado
 - [ ] Calamares (descartado por decisión: archinstall wrapper)
 - [ ] Branding final: Plymouth, logo y tema GDM
-- [ ] QA en hardware real e instalación de extremo a extremo
+- [ ] QA en hardware real y Play Store de extremo a extremo
 
 **Criterio de salida:** ISO instalable y reproducible, con gaming, Android y Windows funcionando.
-*(MVP live 0.1 validado; pendiente QA de instalación/hardware, capa LNX post-instalación y branding final.)*
+*(Instalación completa validada en QEMU con suite, Store y binder bajo demanda; pendiente hardware, firma del repo y branding final.)*
 
 ## Fase 7 — Madurez (posterior)
 

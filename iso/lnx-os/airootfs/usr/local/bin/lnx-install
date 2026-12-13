@@ -20,9 +20,10 @@ if [ ! -f "$HTTP_ROOT/repo/lnx-local.db" ]; then
     echo "AVISO: no se encontró el repo local en $HTTP_ROOT/repo."
     echo "La instalación continuará, pero la capa LNX podría no aplicarse."
 fi
-if [ ! -x "$HTTP_ROOT/lnx-postinstall.sh" ]; then
+if [ ! -f "$HTTP_ROOT/lnx-postinstall.sh" ]; then
     echo "AVISO: no se encontró $HTTP_ROOT/lnx-postinstall.sh."
 fi
+chmod 755 "$HTTP_ROOT/lnx-postinstall.sh" 2>/dev/null || true
 
 # Servidor local para que el chroot instalado acceda al repo y al script
 pkill -f "http.server 8765" 2>/dev/null || true

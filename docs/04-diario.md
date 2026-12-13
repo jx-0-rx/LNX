@@ -150,3 +150,23 @@ Nuevo alcance del ecosistema definido en [05-ecosistema-lnx.md](05-ecosistema-ln
 - Validado en live: **sin welcome**, `gsettings` devuelve `'999.0'`, sin entrada de Tour en aplicaciones, binder no cargado y **LNX Store con 58 resultados** de Firefox.
 - **Release `v0.1` (MVP live)** etiquetado. Capturas: `fase6-release-desktop-final.png` y `fase6-release-store.png`.
 - Pendiente: QA de instalación/hardware, empaquetar `lnx-suite` y aplicarla post-instalación con `archinstall custom_commands`.
+
+## 2026-12-13 — lnx-suite e instalación de extremo a extremo
+
+- Creados los paquetes **`lnx-suite` 0.1-1** (Shell/Store/Migrate/branding/dconf) y
+  **`lnx-meta` 0.1-1** (GNOME, gaming, Android, Windows, paru) y publicados en `lnx-local`.
+- La ISO incluye el repo en `/opt/lnx/repo`; `lnx-install` levanta un HTTP local y ejecuta
+  `archinstall` con `custom_commands`. `lnx-postinstall.sh` instala `lnx-meta`, compila dconf,
+  habilita servicios y elimina el repo efímero.
+- **QA de instalación en QEMU UEFI** (disco 30 GB, 3 GB RAM, systemd-boot):
+  - Instalación completada sin errores; post-instalación completada.
+  - Sistema instalado: GDM/login `lnx`, escritorio LNX sin welcome, Shell con LNX OS 0.1 y
+    proveedores OK, **Store con 58 resultados**, binder no cargado, Flathub presente,
+    `steam`/`wine`/`waydroid`/`paru-bin`/binder DKMS instalados.
+  - Incidencias corregidas: bootloader `Systemd-boot` (no `systemd-bootctl`), flag `esp` en
+    la partición EFI y comprobación `-x` → `-f` en `lnx-install`.
+- Capturas QA: `fase6-qa-installed-store.png`, `fase6-qa-installed-status.png`,
+  `fase6-qa-gdm.png`, `fase6-qa-checks.png`.
+- Pendiente: rebuild 0.1.1 con el fix de `lnx-install`, firma del repo, branding GDM/Plymouth,
+  Store Instalar y Play Store de extremo a extremo, QA en hardware real.
+- Detalle: [10-instalador.md](10-instalador.md).
